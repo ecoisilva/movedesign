@@ -416,7 +416,9 @@ get_true_fit <- function(rv, group = "All", seed = NULL) {
   
   if (isTRUE(rv$add_ind_var)) {
     fit <- simulate_seeded(rv$meanfitList[[group]], as.integer(seed))
-    return(.recenter_mu(fit))
+    fit$mu[["x"]] <- 0
+    fit$mu[["y"]] <- 0
+    return(fit)
   }
   
   return(prepare_mod(
