@@ -215,6 +215,19 @@ fix_unit <- function(input,
   
   all_units <- c(units_tm, units_sp, units_ar, units_vl)
   
+  .abbrev_vl <- function(u) {
+    switch(u,
+           "kilometers/hour" = "km/h",
+           "kilometer/hour" = "km/h",
+           "kilometers/day" = "km/day",
+           "kilometer/day" = "km/day",
+           "meters/day" = "m/day",
+           "meter/day" = "m/day",
+           "meters/second" = "m/s",
+           "meter/second" = "m/s",
+           u)
+  }
+  
   .display <- function(u, val) {
     if (u %in% units_ar) {
       return(switch(u,
@@ -222,13 +235,6 @@ fix_unit <- function(input,
                     "m^2" = "m\u00B2",
                     "hm^2" = "ha",
                     "ha" = "ha",
-                    u))
-    }
-    if (u %in% units_vl) {
-      return(switch(u,
-                    "km/h" = "kilometers/hour",
-                    "km/day" = "kilometers/day",
-                    "m/s" = "meters/second",
                     u))
     }
     return(u)
@@ -255,7 +261,10 @@ fix_unit <- function(input,
       stop("Invalid or ambiguous unit: ", u_i, call. = FALSE)
     
     u_i <- all_units[idx]
+    
+    # Convert value to SI:
     y[i] <- ifelse(convert, value[i] %#% u_i, value[i])
+    
     u_new <- u_i
     
     if (convert) {
@@ -290,8 +299,8 @@ fix_unit <- function(input,
     x_conv[i] <- u_new
     
     if (digits == 1) {
-      y[i] <- ifelse(
-        isTRUE(all.equal(round(y[i], 1), round(y[i], 0))),
+      y[i] <- ifelse(isTRUE(
+        all.equal(round(y[i], 1), round(y[i], 0))),
         round(y[i], 0),
         round(y[i], 1))
     } else {
@@ -312,6 +321,7 @@ fix_unit <- function(input,
   
   x_out <- vapply(seq_len(n), function(i) {
     u <- if (ui) .display(x_conv[i], y[i]) else x_conv[i]
+    if (u %in% units_vl) u <- .abbrev_vl(u)
     .pluralize(u, y[i])
   }, character(1))
   

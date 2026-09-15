@@ -1,6 +1,6 @@
 
 #' Simulate movement data from continuous-time movement models
-#'
+#' 
 #' @description
 #' Generates simulated animal movement tracks based on continuous-time
 #' movement models using [`ctmm::simulate()`]. Supports both single-group
@@ -8,7 +8,7 @@
 #' parameters. Used within the `movedesign` application workflows to
 #' create synthetic data for simulation studies and to evaluate study
 #' design.
-#'
+#' 
 #' @param rv A `reactiveValues` object with all simulation inputs:
 #'   \itemize{
 #'     \item dur A list with elements `value` and `unit` (e.g.,
@@ -33,7 +33,7 @@
 #'   }
 #' @param seed Integer for random number generator,
 #'  ensuring reproducibility.
-#'
+#' 
 #' @return
 #' A list of simulated movement datasets:
 #'   \itemize{
@@ -41,7 +41,7 @@
 #'     \item If `grouped = TRUE`, 
 #'        a list with two tracks (from groups A and B).
 #'   }
-#'
+#' 
 #' @details
 #' This function simulates animal movement tracks based on the selected
 #' mode and design settings. It first constructs a time sequence using
@@ -151,13 +151,13 @@ simulating_data <- function(rv, seed) {
 
 
 #' Fit continuous-time movement models
-#'
+#' 
 #' @description
 #' This function fits continuous-time movement models to simulated location
 #' data using the `ctmm` package. It estimates movement parameters for each
 #' simulated trajectory, allowing for parallel execution. It currently
 #' supports both home range and speed estimation workflows.
-#'
+#' 
 #' @param obj A list of simulated movement datasets, each a `telemetry`
 #'   object compatible with `ctmm` `R` package.
 #' @param set_target A character vector specifying the research targets.
@@ -183,7 +183,7 @@ simulating_data <- function(rv, seed) {
 #' `ctmm::ctmm.select()`, which performs model selection to find the
 #' best-fit movement process. Finally, all fitted models are recentered
 #' to (`0, 0`) for downstream consistency.
-#'
+#' 
 #' @note
 #' This function is intended for internal use and may assume inputs
 #' follow specific structure and constraints not referenced explicitly.
@@ -197,7 +197,7 @@ fitting_models <- function(obj,
                            set_target = c("hr", "ctsd"),
                            parallel = FALSE,
                            trace = FALSE,
-                           ncores = parallel::detectCores(),
+                           ncores = NULL,
                            ...) {
   
   stopifnot(is.list(obj), length(obj) >= 1)
@@ -205,8 +205,15 @@ fitting_models <- function(obj,
   if (class(obj)[1] != "list" && class(obj[[1]])[1] != "ctmm")
     obj <- list(obj)
   
-  if (!inherits(obj[[1]], "telemetry")) {
-    stop(paste("'obj' must be a list of 'telemetry' objects."))
+  if (!inherits(obj[[1]], "telemetry"))
+    stop("'obj' must be a list of 'telemetry' objects.", call. = FALSE)
+  
+  set_target <- match.arg(
+    set_target, choices = c("hr", "ctsd"), several.ok = TRUE)
+  
+  if (is.null(ncores)) {
+    ncores <- parallel::detectCores(logical = FALSE)
+    ncores <- if (is.na(ncores)) 1L else max(1L, ncores - 1L)
   }
   
   dots <- list(...)
@@ -225,10 +232,6 @@ fitting_models <- function(obj,
   if (.check_sampling) {
     stopifnot(!is.null(.dur), !is.null(.dti),
               !is.null(.tau_p), !is.null(.tau_v))
-    
-    N <- character()
-    if ("hr" %in% set_target) N <- c(N, "area")
-    if ("ctsd" %in% set_target) N <- c(N, "speed")
   }
   
   guessList <- lapply(obj, function(x) {
@@ -239,35 +242,52 @@ fitting_models <- function(obj,
   })
   
   out <- tryCatch(
-    par.ctmm.select(obj, guessList, parallel = parallel, trace = trace),
+    par.ctmm.select(obj, guessList,
+                    parallel = parallel,
+                    cores = ncores,
+                    trace = trace),
     error = function(e) e)
   
   if (inherits(out, "error")) return(NULL)
+  if (is.null(out)) return(NULL)
   if (n_obj == 1) out <- list(out)
+  if (length(out) != n_obj) return(NULL)
   
   if (.rerun) {
-    N <- setNames(lapply(N, function(x) extract_dof(out, x)), set_target)
     
-    lapply(set_target, function(target) {
-      to_rerun <- which(N[[target]] < 0.1)
+    var_names <- c("hr" = "area", "ctsd" = "speed")[set_target]
+    
+    for (target in seq_along(var_names)) {
       
-      if (any(N[[target]] < 0.1)) {
-        for (z in seq_along(to_rerun)) {
-          out[[z]] <- par.ctmm.select(
-            obj[to_rerun[[z]]], 
-            guessList[to_rerun[[z]]],
-            parallel = parallel,
-            cores = ncores,
-            trace = trace)
-        }
+      dof <- vapply(
+        extract_dof(out, var_names[[target]]),
+        function(z) if (is.null(z) || !is.finite(z)) 0 else
+          as.numeric(z),
+        numeric(1))
+      
+      to_rerun <- which(dof < 0.1)
+      if (length(to_rerun) == 0) next
+      
+      for (z in to_rerun) {
+        res <- tryCatch(
+          par.ctmm.select(obj[z],
+                          guessList[z],
+                          parallel = parallel,
+                          cores = ncores,
+                          trace = trace),
+          error = function(e) NULL)
+        
+        if (!is.null(res) && !inherits(res, "error"))
+          out[[z]] <- res
       }
       
-    }) # end of lapply(set_target)
+    } # end of for (target)
     
   } # end of if (.rerun)
   
   # Recenter to 0,0:
   out <- lapply(out, function(m) {
+    if (is.null(m)) return(NULL)
     m$mu[[1, "x"]] <- 0
     m$mu[[1, "y"]] <- 0
     return(m)
@@ -277,7 +297,8 @@ fitting_models <- function(obj,
 }
 
 
-#' @title Add m individuals (for batch simulation)
+#' @title Add individuals to an existing simulation set
+#' 
 #' @noRd
 .md_add_m <- function(rv,
                       m,
@@ -285,155 +306,110 @@ fitting_models <- function(obj,
                       has_groups = FALSE,
                       trace = FALSE) {
   
-  # Simulate data:
+  m_to_add <- if (!is.null(init_m)) init_m else m
   
-  if (!is.null(init_m)) {
+  if (!has_groups) {
     
-    if (!has_groups) {
-      simList <- lapply(seq_len(init_m), function(x) {
-        rv$seed0 <- generate_seed(rv$seedList)
-        out <- simulating_data(rv, rv$seed0)[[1]]
-        rv$seedList <- c(rv$seedList, rv$seed0)
-        return(out) 
-      })
-      
-      seedList <- utils::tail(rv$seedList, init_m)
-      names(simList) <- seedList
-      
-    } else {
-      
-      simList <- list()
-      seedList <- list()
-      for (j in seq_len(init_m)) {
-        
-        rv$seed0 <- generate_seed(rv$seedList)
-        tmpList <- simulating_data(rv, rv$seed0)
-        rv$groups[[2]][["A"]] <- c(
-          as.character(rv$groups[[2]]$A),
-          as.character(rv$seed0))
-        rv$groups[[2]][["B"]] <- c(
-          as.character(rv$groups[[2]]$B),
-          as.character(rv$seed0 + 1))
-        
-        names(tmpList) <- c(rv$seed0, rv$seed0 + 1)
-        seedList <- list(seedList, rv$seed0, rv$seed0 + 1)
-        rv$seedList <- c(rv$seedList, rv$seed0, rv$seed0 + 1)
-        simList <- c(simList, tmpList)
-      }
-      
-      names(simList) <- unlist(seedList)
-    }
+    simList <- lapply(seq_len(m_to_add), function(x) {
+      rv$seed0 <- generate_seed(rv$seedList)
+      out <- simulating_data(rv, rv$seed0)[[1]]
+      rv$seedList <- c(rv$seedList, rv$seed0)
+      return(out)
+    })
+    
+    seedList <- utils::tail(rv$seedList, m_to_add)
+    names(simList) <- seedList
     
   } else {
     
-    if (!has_groups) {
+    m_pairs <- if (!is.null(init_m)) init_m else ceiling(m / 2)
+    
+    simList <- list()
+    seedList <- list()
+    
+    for (j in seq_len(m_pairs)) {
       
-      simList <- lapply(seq_len(m), function(x) {
-        rv$seed0 <- generate_seed(rv$seedList)
-        out <- simulating_data(rv, rv$seed0)[[1]]
-        rv$seedList <- c(rv$seedList, rv$seed0)
-        return(out) 
-      })
-      seedList <- utils::tail(rv$seedList, m)
-      names(simList) <- seedList
+      rv$seed0 <- generate_seed(rv$seedList)
+      tmpList <- simulating_data(rv, rv$seed0)
       
-    } else {
+      rv$groups[[2]][["A"]] <- c(
+        as.character(rv$groups[[2]]$A),
+        as.character(rv$seed0))
+      rv$groups[[2]][["B"]] <- c(
+        as.character(rv$groups[[2]]$B),
+        as.character(rv$seed0 + 1))
       
-      extra_m <- ceiling(m / 2)
-      
-      simList <- list()
-      seedList <- list()
-      for (j in seq_len(extra_m)) {
-        
-        rv$seed0 <- generate_seed(rv$seedList)
-        tmpList <- simulating_data(rv, rv$seed0)
-        rv$groups[[2]][["A"]] <- c(
-          as.character(rv$groups[[2]]$A),
-          as.character(rv$seed0))
-        rv$groups[[2]][["B"]] <- c(
-          as.character(rv$groups[[2]]$B),
-          as.character(rv$seed0 + 1))
-        
-        names(tmpList) <- c(rv$seed0, rv$seed0 + 1)
-        seedList <- list(seedList, rv$seed0, rv$seed0 + 1)
-        rv$seedList <- c(rv$seedList, rv$seed0, rv$seed0 + 1)
-        simList <- c(simList, tmpList)
-      }
-      
-      names(simList) <- unlist(seedList)
-      
+      names(tmpList) <- c(rv$seed0, rv$seed0 + 1)
+      seedList <- c(seedList, list(rv$seed0, rv$seed0 + 1))
+      rv$seedList <- c(rv$seedList, rv$seed0, rv$seed0 + 1)
+      simList <- c(simList, tmpList)
     }
+    
+    names(simList) <- unlist(seedList)
   }
-  
-  new_tmpnames <- names(simList)
   
   # If there is tag failure:
   
-  failure_occurred <- FALSE
-  if (!is.null(rv$fail_prob)) {
-    if (req(rv$fail_prob) > 0) {
+  failed <- logical(length(simList))
+  
+  if (!is.null(rv$fail_prob) && isTRUE(rv$fail_prob > 0)) {
+    
+    for (i in seq_along(simList)) {
+      x <- simList[[i]]
       
-      fail_prob <- rv$fail_prob
-      simList <- lapply(simList, function(x) {
-        
-        failure_occurred <- sample(
-          c(FALSE, TRUE), size = 1, 
-          prob = c(1 - fail_prob, fail_prob))
-        
-        to_keep_vec <- rep(1, nrow(x))
-        if (failure_occurred) {
-          
-          to_keep_vec <- c(rep(1, 10), cumprod(
-            1 - stats::rbinom(nrow(x) - 10, 1, prob = 0.01)))
-          if (!any(to_keep_vec == 0)) failure_occurred <- FALSE
-          
-          rv$dev_failed <- c(rv$dev_failed, failure_occurred)
-          return(x[to_keep_vec == 1, ])
-          
-        } else return(x)
-        
-      }) # end of lapply
+      drew_failure <- sample(
+        c(FALSE, TRUE), size = 1,
+        prob = c(1 - rv$fail_prob, rv$fail_prob))
       
-    } # end of if (rv$fail_prob > 0)
-  } else rv$dev_failed <- c(rv$dev_failed, failure_occurred)
+      if (!drew_failure) next
+      if (nrow(x) <= 10) next
+      
+      to_keep_vec <- c(rep(1, 10), cumprod(
+        1 - stats::rbinom(nrow(x) - 10, 1, prob = 0.01)))
+      if (!any(to_keep_vec == 0)) next
+      
+      failed[i] <- TRUE
+      simList[[i]] <- x[to_keep_vec == 1, ]
+    }
+  }
+  
+  rv$dev_failed <- c(rv$dev_failed, failed)
   
   # If there is data loss:
   
-  if (!is.null(rv$lost))
-    if (rv$lost$perc > 0) {
-      
-      simList <- lapply(simList, function(x) {
-        to_keep <- round(nrow(x) * (1 - rv$lost$perc), 0)
-        to_keep_vec <- sort(
-          sample(seq_len(nrow(x)), to_keep, replace = FALSE))
-        x[to_keep_vec, ] })
-      
-    } # end of input$device_fixsuccess
+  if (!is.null(rv$lost) && isTRUE(rv$lost$perc > 0)) {
+    
+    simList <- lapply(simList, function(x) {
+      to_keep <- round(nrow(x) * (1 - rv$lost$perc), 0)
+      to_keep_vec <- sort(
+        sample(seq_len(nrow(x)), to_keep, replace = FALSE))
+      return(x[to_keep_vec, ])
+    })
+  }
   
   # If there are errors associated with each location:
   
-  if (!is.null(rv$error))
-    if (req(rv$error) > 0) {
+  if (!is.null(rv$error) && isTRUE(rv$error > 0)) {
+    
+    simList <- lapply(simList, function(x) {
       
-      simList <- lapply(simList, function(x) {
-        
-        x$error_x <- x$error_y <- stats::rnorm(
-          nrow(x), mean = 0, sd = rv$error)
-        
-        x$HDOP <- sqrt(2) * sqrt(x$error_x^2 + x$error_y^2) /
-          sqrt(-2 * log(0.05))
-        
-        x$original_x <- x$x
-        x$original_y <- x$y
-        x[c("x", "y")] <- x[c("x", "y")] + c(x$error_x,
-                                             x$error_y)
-        ctmm::uere(x) <- 1
-        
-        return(x) })
+      x$error_x <- stats::rnorm(nrow(x), mean = 0, sd = rv$error)
+      x$error_y <- stats::rnorm(nrow(x), mean = 0, sd = rv$error)
       
-    } # end of input$device_error
+      x$HDOP <- sqrt(2) * sqrt(x$error_x^2 + x$error_y^2) /
+        sqrt(-2 * log(0.05))
+      
+      x$original_x <- x$x
+      x$original_y <- x$y
+      
+      x$x <- x$x + x$error_x
+      x$y <- x$y + x$error_y
+      
+      ctmm::uere(x) <- 1
+      return(x)
+    })
+  }
   
-  tmpnames <- names(rv$simList)
   rv$simList <- c(rv$simList, simList)
   
   current_dur <- rv$dur$value %#% rv$dur$unit
@@ -444,26 +420,22 @@ fitting_models <- function(obj,
   optimal_dti <- (rv$tau_v[[1]]$value[2] %#%
                     rv$tau_v[[1]]$unit[2]) / 3
   
-  # optimal_dur <= current_dur && current_dti <= optimal_dti
-  if (rv$set_analysis == "hr") {
+  check_ok <- FALSE
+  if (identical(rv$set_analysis, "hr"))
     check_ok <- optimal_dur <= current_dur
-  }
-  if (rv$set_analysis == "ctsd") {
+  if (identical(rv$set_analysis, "ctsd"))
     check_ok <- current_dti <= optimal_dti
-  }
   
   # Fit movement models:
   
   fitList <- lapply(seq_along(simList), function(x) {
     
-    guess <- ctmm::ctmm.guess(simList[[x]], interactive = F)
-    if (check_ok)
-      out <- ctmm::ctmm.fit(simList[[x]], guess, trace = F)
-    else out <- ctmm::ctmm.select(simList[[x]], guess, trace = F)
-    rv$simfitList <- c(rv$simfitList, list(out))
-    return(out)
-    
+    guess <- ctmm::ctmm.guess(simList[[x]], interactive = FALSE)
+    if (check_ok) ctmm::ctmm.fit(simList[[x]], guess, trace = FALSE)
+    else ctmm::ctmm.select(simList[[x]], guess, trace = FALSE)
   })
+  
+  rv$simfitList <- c(rv$simfitList, fitList)
   names(rv$simfitList) <- names(rv$simList)
   req(length(rv$simList) == length(rv$simfitList))
   
@@ -472,13 +444,13 @@ fitting_models <- function(obj,
   if ("Home range" %in% rv$which_question) {
     
     akdeList <- lapply(seq_along(simList), function(x) {
-      out <- tryCatch(
+      tryCatch(
         ctmm::akde(simList[[x]], fitList[[x]]),
         warning = function(w) NULL,
         error = function(e) NULL)
-      rv$akdeList <- c(rv$akdeList, list(out))
-      return(out)
     })
+    
+    rv$akdeList <- c(rv$akdeList, akdeList)
     names(rv$akdeList) <- names(rv$simList)
     
   } # end of if (hr)
@@ -492,23 +464,35 @@ fitting_models <- function(obj,
       fitList,
       seed = seedList,
       parallel = rv$parallel)
+    
     rv$ctsdList <- c(rv$ctsdList, ctsdList)
     names(rv$ctsdList) <- names(rv$simList)
     
     speedDatList <- lapply(seq_along(simList), function(x) {
       ctmm::speeds(simList[[x]], fitList[[x]], units = FALSE)
     })
+    
     rv$speedDatList <- c(rv$speedDatList, speedDatList)
     names(rv$speedDatList) <- names(rv$simList)
     
+    trueList <- lapply(names(simList), function(nm) {
+      grp <- if (has_groups) {
+        if (nm %in% as.character(rv$groups[[2]]$A)) "A" else "B"
+      } else "All"
+      
+      get_true_fit(rv, group = grp, seed = as.integer(nm))
+    })
+    names(trueList) <- names(simList)
+    
     pathList <- estimate_trajectory(
       data = simList,
-      fit = fitList,
+      fit = trueList,
       groups = if (has_groups) rv$groups[[2]] else NULL,
       dur = rv$dur,
       tau_v = rv$tau_v,
       seed = seedList)
-    rv$pathList <<- c(rv$pathList, pathList)
+    
+    rv$pathList <- c(rv$pathList, pathList)
     names(rv$pathList) <- names(rv$simList)
     
   } # end of if (ctsd)
@@ -516,4 +500,3 @@ fitting_models <- function(obj,
   return(invisible(NULL))
   
 }
-

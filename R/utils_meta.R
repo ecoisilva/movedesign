@@ -8,10 +8,10 @@
 #' 
 #' @noRd
 .capture_meta <- function(
-    x, 
+    x,
     variable = c("tau position", "tau velocity", "area", "speed"),
     type = NULL,
-    sort = TRUE, 
+    sort = TRUE,
     units = FALSE,
     verbose = TRUE,
     plot = TRUE) {
@@ -36,8 +36,8 @@
     if (length(x) == 0) return(NULL)
   }
   
-  is_grouped <- class(x)[1] == "list" && class(x[[1]])[1] == "list" && 
-    !(length(names(x[[1]])) == 2 && 
+  is_grouped <- class(x)[1] == "list" && class(x[[1]])[1] == "list" &&
+    !(length(names(x[[1]])) == 2 &&
         all(names(x[[1]]) == c("DOF", "CI")))
   
   num_groups <- ifelse(is_grouped, length(x), 1)
@@ -52,13 +52,13 @@
   }
   
   out <- tryCatch({
-    ctmm::meta(x, 
+    ctmm::meta(x,
                variable = variable,
-               units = FALSE, 
-               verbose = FALSE, 
-               plot = FALSE) %>% 
-      suppressMessages() %>% 
-      suppressWarnings() %>% 
+               units = FALSE,
+               verbose = FALSE,
+               plot = FALSE) %>%
+      suppressMessages() %>%
+      suppressWarnings() %>%
       quiet()
     # }, warning = function(w) {
     #   message("A warning occurred:", conditionMessage(w), "\n")
@@ -72,10 +72,10 @@
   if (is.null(out)) return(NULL)
   
   out <- capture.output(
-    ctmm::meta(x, 
+    ctmm::meta(x,
                variable = variable,
-               units = FALSE, 
-               verbose = FALSE, 
+               units = FALSE,
+               verbose = FALSE,
                plot = FALSE)
   ) %>% suppressMessages() %>% quiet()
   
@@ -84,7 +84,7 @@
   out_mods <- out_logs <- list()
   for (i in seq_len(num_out)) {
     
-    if (i == 1) num_row <- 2 
+    if (i == 1) num_row <- 2
     else num_row <- num_row + 3
     
     mods <- c("inverse-Gaussian", "Dirac-d")
@@ -105,17 +105,17 @@
       startsWith(out[num_row], "Dirac"),
       FALSE,
       TRUE)
-    if (!is_grouped) 
+    if (!is_grouped)
       out_logs[[i]] <- list("subpop_detected" = out_logs[[i]])
     
   } # end of loop [i]
   
   if (num_out == 1) {
     
-    return(list(meta = ctmm::meta(x, 
+    return(list(meta = ctmm::meta(x,
                                   variable = variable,
-                                  units = units, 
-                                  verbose = verbose, 
+                                  units = units,
+                                  verbose = verbose,
                                   plot = plot) %>% quiet(),
                 mods = out_mods[[1]],
                 logs = out_logs[[1]],
@@ -126,7 +126,7 @@
     
     extract_meta_best_mods <- function(y) {
       model <- ifelse(
-        startsWith(y, "Sub-population"), 
+        startsWith(y, "Sub-population"),
         "Sub-population", "Joint population")
       delta_AICc <- unlist(
         stringr::str_extract_all(y, '\\d+([.,]\\d+)?'))
@@ -161,10 +161,10 @@
       "var_jointpop",
       "subpop_detected")
     
-    return(list(meta = ctmm::meta(x, 
+    return(list(meta = ctmm::meta(x,
                                   variable = variable,
-                                  units = units, 
-                                  verbose = verbose, 
+                                  units = units,
+                                  verbose = verbose,
                                   plot = plot) %>% quiet(),
                 mods = out_mods,
                 logs = out_logs,
@@ -202,7 +202,7 @@
           ind_var = FALSE,
           grouped = rv$grouped,
           groups = if (rv$grouped) rv$groups[[2]] else NULL,
-          summarized = summarized) 
+          summarized = summarized)
         if (!summarized) names(out) <- names(rv$simList)
       }
       
@@ -235,7 +235,7 @@
           fit = if (rv$add_ind_var) rv$meanfitList else NULL,
           grouped = rv$grouped,
           groups = if (rv$grouped) rv$groups[[2]] else NULL,
-          summarized = summarized) 
+          summarized = summarized)
         if (!summarized) names(out) <- names(rv$simList)
       }
       
@@ -259,18 +259,14 @@
   }
   
   return(truthList)
-  
 }
 
 
 #' @title Generate sequence
-#'
-#' @description Get sequence for a iterately larger population sample size.
-#' @keywords internal
-#'
+#' 
 #' @noRd
 .get_sequence <- function(input,
-                          .step = 2, 
+                          .step = 2,
                           .max_m = NULL,
                           .automate_seq = TRUE,
                           grouped = FALSE) {
@@ -314,19 +310,18 @@
 
 
 #' @title Generate index sets
-#'
+#' 
 #' @description
-#' Creates sequential group assignments and generates combinations of a
-#' given size. Enumerates all combinations when feasible; otherwise
+#' Creates sequential group assignments and generates combinations of
+#' a given size. Enumerates all combinations when feasible; otherwise
 #' generates up to `.max_draws` random combinations to limit
 #' computational cost.
-#' @keywords internal
 #' 
 #' @importFrom utils combn
 #' 
 #' @noRd
 .get_sets <- function(input,
-                      groups = NULL, 
+                      groups = NULL,
                       set_size = 2,
                       .seed = NULL,
                       .max_draws = 100) {
@@ -337,7 +332,7 @@
     nms_group_B <- names(input[groups[["B"]]])
     
     group_labels <- ifelse(
-      names(input) %in% nms_group_A, "A", 
+      names(input) %in% nms_group_A, "A",
       ifelse(names(input) %in% nms_group_B, "B", NA))
   }
   
@@ -394,9 +389,8 @@
               sets = max(unique(out))))
 }
 
-#' @title Extract groups for meta-analyses
-#' 
-#' @keywords internal
+
+#' @title Extract groups
 #' 
 #' @noRd
 .get_groups <- function(input, groups) {
@@ -408,8 +402,6 @@
 
 
 #' @title Extract ratios
-#' 
-#' @keywords internal
 #' 
 #' @noRd
 .get_ratios <- function(x, rev = TRUE) {
@@ -431,10 +423,9 @@
                     uci = x[xy[1], xy[2], "high"]))
 }
 
+
 #' @title Extract estimates
 #' 
-#' @keywords internal
-#'
 #' @noRd
 .get_estimates <- function(object) {
   tmpname <- rownames(object)
@@ -445,19 +436,37 @@
     "uci" = object[1, 3] %#% tmpunit)
 }
 
+
 #' @title Extract relative errors
 #' 
-#' @keywords internal
-#'
 #' @noRd
 .get_errors <- function(estimate, truth) {
   (estimate - truth) / truth
 }
 
+
+#' @title Extract movement parameters for one individual
+#' 
+#' @noRd
+.get_ind_pars <- function(rv, group, seed) {
+  
+  if (!isTRUE(rv$add_ind_var)) {
+    return(list(tau_p = rv$tau_p[[group]],
+                tau_v = rv$tau_v[[group]],
+                sigma = rv$sigma[[group]]))
+  }
+  
+  fit <- simulate_seeded(rv$meanfitList[[group]], seed)
+  
+  return(suppressWarnings(list(
+    tau_p = extract_pars(fit, "position")[[1]],
+    tau_v = extract_pars(fit, "velocity")[[1]],
+    sigma = extract_pars(fit, "sigma")[[1]])))
+}
+
+
 #' @title Process truth from list
 #' 
-#' @keywords internal
-#'
 #' @noRd
 .process_truth <- function(truthList,
                            set_target = c("hr", "ctsd"),
@@ -473,7 +482,7 @@
         paste0(set_target, "_A")]] <- truthList[["hr"]][["A"]]$area
       true_estimate[[
         paste0(set_target, "_B")]] <- truthList[["hr"]][["B"]]$area
-      true_ratio[[set_target]] <- truthList[["hr"]][["A"]]$area / 
+      true_ratio[[set_target]] <- truthList[["hr"]][["A"]]$area /
         truthList[["hr"]][["B"]]$area
     }
   }
@@ -1044,18 +1053,6 @@
                                 out_replicate,
                                 start = Sys.time()) {
   
-  .get_pars <- function(group, seed) {
-    if (!rv$add_ind_var)
-      return(list(tau_p = rv$tau_p[[group]],
-                  tau_v = rv$tau_v[[group]],
-                  sigma = rv$sigma[[group]]))
-    
-    fit_i <- simulate_seeded(rv$meanfitList[[group]], seed)
-    return(list(tau_p = extract_pars(fit_i, "position")[[1]],
-                tau_v = extract_pars(fit_i, "velocity")[[1]],
-                sigma = extract_pars(fit_i, "sigma")[[1]]))
-  }
-  
   n <- m <- NULL
   groups <- NULL
   
@@ -1111,16 +1108,10 @@
       group <- .get_group(seedList[[i]], groups[[2]])
     }
     
-    if (rv$add_ind_var) {
-      pars <- .get_pars(group, seedList[[i]])
-      tau_p <- pars$tau_p
-      tau_v <- pars$tau_v
-      sigma <- pars$sigma
-    } else {
-      tau_p <- rv$tau_p[[group]]
-      tau_v <- rv$tau_v[[group]]
-      sigma <- rv$sigma[[group]]
-    }
+    pars <- .get_ind_pars(rv, group, seedList[[i]])
+    tau_p <- pars$tau_p
+    tau_v <- pars$tau_v
+    sigma <- pars$sigma
     
     rv$dev$tbl <- rbind(
       rv$dev$tbl,
@@ -1168,16 +1159,10 @@
         group <- ifelse(nm %in% groups[[2]]$A, "A", "B")
       }
       
-      if (rv$add_ind_var) {
-        pars <- .get_pars(group, seedList[[i]])
-        tau_p <- pars$tau_p
-        tau_v <- pars$tau_v
-        sigma <- pars$sigma
-      } else {
-        tau_p <- rv$tau_p[[group]]
-        tau_v <- rv$tau_v[[group]]
-        sigma <- rv$sigma[[group]]
-      }
+      pars <- .get_ind_pars(rv, group, seedList[[i]])
+      tau_p <- pars$tau_p
+      tau_v <- pars$tau_v
+      sigma <- pars$sigma
       
       seed <- as.character(seedList[[i]])
       hr_truth <- truthList[[seed]]$area
@@ -1188,8 +1173,8 @@
         error = function(e) e)
       
       if (is.null(akdeList[[i]]) ||
-          is.null(tmpsum) || length(tmpsum) == 0 ||
-          inherits(tmpsum, "error") ||
+          is.null(tmpsum) || inherits(tmpsum, "error") ||
+          length(tmpsum) == 0 ||
           any(tmpsum[[1]] == 0) ||
           length(N1) != 1 || !is.finite(N1) || N1 < 0.001) {
         
@@ -1218,7 +1203,7 @@
         next
       }
       
-      tmpname <- rownames(summary(akdeList[[i]])$CI)
+      tmpname <- rownames(tmpsum$CI)
       tmpunit <- extract_units(tmpname[grep('^area', tmpname)])
       
       out_est_df <- out_est_df %>%
@@ -1358,13 +1343,20 @@
     pathList <- list()
     for (i in seq_along(ctsdList)) {
       
-      fit <- list(get_true_fit(rv, group, seedList[[i]]))
+      sdList <- ctsdList[[i]]
+      
+      grp <- if (rv$grouped) {
+        if (names(simList)[i] %in%
+            as.character(groups[[2]]$A)) "A" else "B"
+      } else "All"
+      
+      truefit <- list(get_true_fit(
+        rv, group = grp, seed = as.integer(names(simList)[i])))
       names(truefit) <- names(simList)[i]
       
-      sdList <- ctsdList[[i]]
       pathList[[i]] <- estimate_trajectory(
         data = simList[i],
-        fit = fit,
+        fit = truefit,
         groups = if (rv$grouped) groups[[2]] else NULL,
         dur = rv$dur,
         tau_v = rv$tau_v,
@@ -1430,16 +1422,10 @@
           "A", "B")
       }
       
-      if (rv$add_ind_var) {
-        pars <- .get_pars(group, seedList[[i]])
-        tau_p <- pars$tau_p
-        tau_v <- pars$tau_v
-        sigma <- pars$sigma
-      } else {
-        tau_p <- rv$tau_p[[group]]
-        tau_v <- rv$tau_v[[group]]
-        sigma <- rv$sigma[[group]]
-      }
+      pars <- .get_ind_pars(rv, group, seedList[[i]])
+      tau_p <- pars$tau_p
+      tau_v <- pars$tau_v
+      sigma <- pars$sigma
       
       rv$sd$tbl <- rbind(
         rv$sd$tbl,
@@ -1468,4 +1454,42 @@
     rv$sd$tbl <- dplyr::distinct(rv$sd$tbl)
   
   return(out_replicate$summary)
+  
+}
+
+
+#' Show a toast notification
+#' 
+#' @noRd
+.toast <- function(type, message, timeout = (type == "success")) {
+  
+  opts <- list(progressBar = FALSE,
+               closeButton = TRUE,
+               preventDuplicates = TRUE,
+               positionClass = "toast-bottom-right")
+  
+  if (timeout) opts <- c(list(timeOut = 3000,
+                              extendedTimeOut = 3500), opts)
+  
+  shinyFeedback::showToast(type = type,
+                           message = message,
+                           .options = opts)
+  return(invisible(NULL))
+}
+
+
+#' Show the module's loading spinner
+#' 
+#' @noRd
+.spinner <- function(prefix, highlight) {
+  
+  shinybusy::show_modal_spinner(
+    spin = "fading-circle",
+    color = "var(--sea)",
+    text = tagList(span(
+      style = "font-size: 18px;",
+      span(prefix, style = "color: #797979;"),
+      wrap_none(span(highlight, class = "cl-sea"),
+                span("...", style = "color: #797979;")))))
+  return(invisible(NULL))
 }

@@ -2861,12 +2861,52 @@ ellipke <- function(m, tol = .Machine$double.eps) {
 #' @noRd
 .par_interval <- function(fit, V, est, w, level = 0.95) {
   
+  .get_ctmm_pars <- function(fit, nms) {
+    
+    if (is.null(fit) || is.null(nms)) return(NULL)
+    
+    sig <- fit$sigma
+    major <- minor <- NA_real_
+    
+    if (!is.null(sig)) {
+      par <- attr(sig, "par")
+      
+      if (!is.null(par) && 
+          all(c("major", "minor") %in% names(par))) {
+        major <- unname(par[["major"]])
+        minor <- unname(par[["minor"]])
+        
+      } else {
+        e <- eigen(.as_covm_matrix(sig),
+                   symmetric = TRUE)$values
+        major <- e[1]
+        minor <- e[min(2, length(e))]
+      }
+    }
+    
+    tau <- fit$tau
+    tau_p <- if ("position" %in% names(tau))
+      tau[["position"]] else NA_real_
+    tau_v <- if ("velocity" %in% names(tau))
+      tau[["velocity"]] else NA_real_
+    
+    lookup <- c("major" = major,
+                "minor" = minor,
+                "tau position" = tau_p,
+                "tau velocity" = tau_v)
+    
+    if (!all(nms %in% names(lookup))) return(NULL)
+    
+    return(stats::setNames(unname(lookup[nms]), nms))
+  }
+  
   if (is.null(V) || is.null(rownames(V)) ||
       !is.finite(est) || est <= 0) return(NULL)
   
-  p <- tryCatch(ctmm:::get.parameters(fit, rownames(V)),
+  p <- tryCatch(.get_ctmm_pars(fit, rownames(V)),
                 error = function(e) NULL)
   if (is.null(p)) return(NULL)
+  
   p <- stats::setNames(as.numeric(p), rownames(V))
   
   if (!("minor" %in% names(p)) && ("minor" %in% names(w))) {
