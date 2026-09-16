@@ -1,12 +1,12 @@
 #' comp_m UI Function
-#'
-#' @description Module for setting the number of simulations.
-#'
-#' @param id,input,output,session Internal parameters for {shiny}.
-#'
-#' @noRd 
-#'
-#' @importFrom shiny NS tagList 
+#' 
+#' @description Module for running multiple simulations
+#' 
+#' @param id,input,output,session Internal parameters for {shiny}
+#' 
+#' @noRd
+#' 
+#' @importFrom shiny NS tagList
 mod_comp_m_ui <- function(id) {
   ns <- NS(id)
   tagList(
@@ -60,8 +60,7 @@ mod_comp_m_ui <- function(id) {
           
           fluidRow(
             column(width = 12,
-                   verbatimTextOutput(outputId = ns("txt_m_groups"))
-            )),
+                   verbatimTextOutput(outputId = ns("txt_m_groups")))),
           br(),
           
           shiny::uiOutput(ns("mUI_nsims_iter")),
@@ -74,11 +73,9 @@ mod_comp_m_ui <- function(id) {
                          HTML("&nbsp;"), "Ratio:") %>%
                          tagAppendAttributes(class = 'label_split')),
                    
-                   verbatimTextOutput(outputId = ns("txt_ratio"))
-            ))
+                   verbatimTextOutput(outputId = ns("txt_ratio"))))
           
         ) # end of fluidRow
-        
       ), # end of column
       
       footer = column(
@@ -93,14 +90,14 @@ mod_comp_m_ui <- function(id) {
           width = "125px")
         
       ) # end of column (footer)
-    ), # end of box // mBox_nsims
+    ), # end of box, "mBox_nsims"
     
   ) # end of tagList
 }
 
 #' comp_m Server Functions
-#'
-#' @noRd 
+#' 
+#' @noRd
 mod_comp_m_server <- function(id, rv,
                               error_threshold,
                               set_analysis = NULL) {
@@ -110,8 +107,8 @@ mod_comp_m_server <- function(id, rv,
     
     # MAIN REACTIVE VALUES ------------------------------------------------
     
-    rv$m <- reactiveValues(proceed = NULL, 
-                           needs_fit = NULL, 
+    rv$m <- reactiveValues(proceed = NULL,
+                           needs_fit = NULL,
                            tmpList = NULL)
     
     observeEvent(input$error_threshold, {
@@ -134,9 +131,9 @@ mod_comp_m_server <- function(id, rv,
       return(out_time)
       
     }) %>% # end of reactive, estimating_time()
-      bindCache(c(rv$tau_p, 
+      bindCache(c(rv$tau_p,
                   rv$tau_v,
-                  rv$dur, 
+                  rv$dur,
                   rv$dti))
     
     # DYNAMIC UI ELEMENTS -------------------------------------------------
@@ -158,14 +155,14 @@ mod_comp_m_server <- function(id, rv,
     observe({
       req(rv$which_meta)
       
-      if ("compare" == rv$which_meta) {   
+      if ("compare" == rv$which_meta) {
         shinyjs::show(id = "ratio")
         shinyjs::show(id = "txt_ratio_label")
         shinyjs::show(id = "txt_ratio")
         
       }
       
-      if ("mean" == rv$which_meta) {   
+      if ("mean" == rv$which_meta) {
         shinyjs::hide(id = "ratio")
         shinyjs::hide(id = "txt_ratio_label")
         shinyjs::hide(id = "txt_ratio")
@@ -224,7 +221,7 @@ mod_comp_m_server <- function(id, rv,
         session = session,
         inputId = "nsims",
         label = "Number of tags (total):",
-        value = set_value, 
+        value = set_value,
         options = list(
           decimalPlaces = 0,
           minimumValue = 1,
@@ -266,17 +263,17 @@ mod_comp_m_server <- function(id, rv,
     
     # output$nsims_total <- renderText({
     #   req(input$nsims)
-    #   
+    #
     #   m <- 1 + input$nsims
     #   if (!is.null(rv$simList)) m <- length(rv$simList) + input$nsims
     #   return(m)
-    #   
+    #
     # }) # end of renderText, "nsims_total"
     
     observe({
       req(rv$which_m)
       
-      if (rv$which_m == "set_m") 
+      if (rv$which_m == "set_m")
         shinyjs::hide(id = "nsims") else
           shinyjs::show(id = "nsims")
       
@@ -301,7 +298,7 @@ mod_comp_m_server <- function(id, rv,
           minimumValue = 1,
           maximumValue = 100,
           wheelStep = wheel_step))
-
+      
     }) %>% # end of observe,
       bindEvent(rv$simList)
     
@@ -338,11 +335,11 @@ mod_comp_m_server <- function(id, rv,
           "Group A's ", var, " should be ",
           round(abs(100 - ratio * 100), 1),
           "% ", txt_diff[[1]], " than Group B's.")
-      } else if (ratio > 1) { 
+      } else if (ratio > 1) {
         out_txt <- paste0(
-        "Group A's ", var, " area should be ",
-        round(abs(100 - ratio * 100), 1),
-        "% ", txt_diff[[2]], " than Group B's.")
+          "Group A's ", var, " area should be ",
+          round(abs(100 - ratio * 100), 1),
+          "% ", txt_diff[[2]], " than Group B's.")
       }
       
       return(out_txt)
@@ -457,7 +454,7 @@ mod_comp_m_server <- function(id, rv,
       req(num_sims > 0)
       if (rv$which_meta == "compare") req(rv$groups)
       if (rv$add_ind_var) req(rv$meanfitList)
-        
+      
       rv$meta_tbl <- NULL
       
       shinybusy::show_modal_spinner(
@@ -510,7 +507,7 @@ mod_comp_m_server <- function(id, rv,
             simList <- lapply(simList, function(x) {
               
               failure_occurred <- sample(
-                c(FALSE, TRUE), size = 1, 
+                c(FALSE, TRUE), size = 1,
                 prob = c(1 - fail_prob, fail_prob))
               
               to_keep_vec <- rep(1, nrow(x))
@@ -692,7 +689,7 @@ mod_comp_m_server <- function(id, rv,
                            CTMM = ctmm::ctmm(error = TRUE),
                            interactive = FALSE))
       }
-        
+      
       if (rv$parallel) {
         
         msg_log(
@@ -728,30 +725,13 @@ mod_comp_m_server <- function(id, rv,
             group <- ifelse(nm %in% rv$groups[[2]]$A, "A", "B")
           }
           
-          if (rv$add_ind_var) {
-            tau_p <- suppressWarnings(extract_pars(
-              simulate_seeded(
-                rv$meanfitList[[group]], 
-                rv$seedList[[(rv$n_sims - num_sims) + x]]),
-              "position"))[[1]]
-            tau_v <- suppressWarnings(extract_pars(
-              simulate_seeded(
-                rv$meanfitList[[group]], 
-                rv$seedList[[(rv$n_sims - num_sims) + x]]),
-              "velocity"))[[1]]
-            sigma <- suppressWarnings(extract_pars(
-              simulate_seeded(
-                rv$meanfitList[[group]], 
-                rv$seedList[[(rv$n_sims - num_sims) + x]]),
-              "sigma"))[[1]]
-            
-          } else {
-            tau_p <- rv$tau_p[[group]]
-            tau_v <- rv$tau_v[[group]]
-            sigma <- rv$sigma[[group]]
-          }
+          pars <- .get_ind_pars(
+            rv, group, rv$seedList[[(rv$n_sims - num_sims) + x]])
+          tau_p <- pars$tau_p
+          tau_v <- pars$tau_v
+          sigma <- pars$sigma
           
-          rv$dev$tbl <<- rbind(
+          rv$dev$tbl <- rbind(
             rv$dev$tbl,
             .build_tbl(
               device = rv$device_type,
@@ -788,30 +768,13 @@ mod_comp_m_server <- function(id, rv,
             group <- ifelse(nm %in% rv$groups[[2]]$A, "A", "B")
           }
           
-          if (rv$add_ind_var) {
-            tau_p <- suppressWarnings(extract_pars(
-              simulate_seeded(
-                rv$meanfitList[[group]], 
-                rv$seedList[[(rv$n_sims - num_sims) + x]]),
-              "position"))[[1]]
-            tau_v <- suppressWarnings(extract_pars(
-              simulate_seeded(
-                rv$meanfitList[[group]], 
-                rv$seedList[[(rv$n_sims - num_sims) + x]]),
-              "velocity"))[[1]]
-            sigma <- suppressWarnings(extract_pars(
-              simulate_seeded(
-                rv$meanfitList[[group]], 
-                rv$seedList[[(rv$n_sims - num_sims) + x]]),
-              "sigma"))[[1]]
-            
-          } else {
-            tau_p <- rv$tau_p[[group]]
-            tau_v <- rv$tau_v[[group]]
-            sigma <- rv$sigma[[group]]
-          }
+          pars <- .get_ind_pars(
+            rv, group, rv$seedList[[(rv$n_sims - num_sims) + x]])
+          tau_p <- pars$tau_p
+          tau_v <- pars$tau_v
+          sigma <- pars$sigma
           
-          rv$dev$tbl <<- rbind(
+          rv$dev$tbl <- rbind(
             rv$dev$tbl,
             .build_tbl(
               device = rv$device_type,
@@ -925,7 +888,7 @@ mod_comp_m_server <- function(id, rv,
       # Initialize values:
       
       trace <- TRUE
-      threshold <- input$error_threshold/100
+      error_threshold <- input$error_threshold / 100
       has_groups <- rv$grouped
       
       m_seq <- 1
@@ -1326,8 +1289,8 @@ mod_comp_m_server <- function(id, rv,
       rv$dev$n <- lapply(seq_along(rv$simList), function(x)
         nrow(rv$simList[[x]]))
       
+      seq_for <- seq_for[seq_for <= length(rv$simfitList)]
       for (i in seq_for) {
-        if (i > length(rv$simfitList)) next
         
         N1 <- N2 <- NULL
         nm <- names(rv$simList)[[i]]
@@ -1354,7 +1317,7 @@ mod_comp_m_server <- function(id, rv,
             
           } else {
             tmpsum <- summary(rv$akdeList[[i]])
-            tmpname <- rownames(summary(rv$akdeList[[i]])$CI)
+            tmpname <- rownames(tmpsum$CI)
             tmpunit <- extract_units(tmpname[grep("^area", tmpname)])
             
             out_est <- c(
@@ -1467,31 +1430,17 @@ mod_comp_m_server <- function(id, rv,
           
         } # end of if (ctsd)
         
-        if (rv$add_ind_var) {
-          tau_p <- suppressWarnings(extract_pars(
-            simulate_seeded(rv$meanfitList[[group]],
-                            rv$seedList[[i]]),
-            "position"))[[1]]
-          tau_v <- suppressWarnings(extract_pars(
-            simulate_seeded(rv$meanfitList[[group]],
-                            rv$seedList[[i]]),
-            "velocity"))[[1]]
-          sigma <- suppressWarnings(extract_pars(
-            simulate_seeded(rv$meanfitList[[group]],
-                            rv$seedList[[i]]),
-            "sigma"))[[1]]
-        } else {
-          tau_p <- rv$tau_p[[group]]
-          tau_v <- rv$tau_v[[group]]
-          sigma <- rv$sigma[[group]]
-        }
+        pars <- .get_ind_pars(rv, group, rv$seedList[[i]])
+        tau_p <- pars$tau_p
+        tau_v <- pars$tau_v
+        sigma <- pars$sigma
         
         if ("Home range" %in% rv$which_question) {
           
-          rv$hrEst <<- rbind(rv$hrEst, out_est_df)
-          rv$hrErr <<- rbind(rv$hrErr, out_err_df)
+          rv$hrEst <- rbind(rv$hrEst, out_est_df)
+          rv$hrErr <- rbind(rv$hrErr, out_err_df)
           
-          rv$hr$tbl <<- tryCatch(
+          rv$hr$tbl <- tryCatch(
             rbind(
               rv$hr$tbl, 
               .build_tbl(
@@ -1510,13 +1459,13 @@ mod_comp_m_server <- function(id, rv,
         
         if ("Speed & distance" %in% rv$which_question) {
           
-          rv$speedEst <<- rbind(rv$speedEst, out_est_df)
-          rv$speedErr <<- rbind(rv$speedErr, out_err_df)
+          rv$speedEst <- rbind(rv$speedEst, out_est_df)
+          rv$speedErr <- rbind(rv$speedErr, out_err_df)
           
-          rv$distEst <<- rbind(rv$distEst, out_dist_est_df)
-          rv$distErr <<- rbind(rv$distErr, out_dist_err_df)
+          rv$distEst <- rbind(rv$distEst, out_dist_est_df)
+          rv$distErr <- rbind(rv$distErr, out_dist_err_df)
           
-          rv$sd$tbl <<- rbind(
+          rv$sd$tbl <- rbind(
             rv$sd$tbl,
             .build_tbl(
               target = "ctsd",
@@ -1566,7 +1515,7 @@ mod_comp_m_server <- function(id, rv,
       
       rv$is_meta <- TRUE
       summary <- data.table::rbindlist(metaList, fill = TRUE)
-      rv$meta_tbl_replicates <<- dplyr::distinct(summary)
+      rv$meta_tbl_replicates <- dplyr::distinct(summary)
       
       rv$meta_tbl <- run_meta_resamples(
         rv, set_target = rv$set_target,
@@ -1610,7 +1559,7 @@ mod_comp_m_server <- function(id, rv,
           dplyr::select("type", "group", "lci", "est", "uci")
       }
       
-      rv$seedList_replicates <<- c(
+      rv$seedList_replicates <- c(
         rv$seedList_replicates, rv$seedList)
       
       seedList <- rv$seedList
@@ -1637,24 +1586,10 @@ mod_comp_m_server <- function(id, rv,
           group <- get_group(seedList[[x]], groups[[2]])
         }
         
-        if (rv$add_ind_var) {
-          tau_p <- extract_pars(
-            simulate_seeded(rv$meanfitList[[group]],
-                            seedList[[x]]),
-            "position")[[1]]
-          tau_v <- extract_pars(
-            simulate_seeded(rv$meanfitList[[group]],
-                            seedList[[x]]),
-            "velocity")[[1]]
-          sigma <- extract_pars(
-            simulate_seeded(rv$meanfitList[[group]],
-                            seedList[[x]]),
-            "sigma")[[1]]
-        } else {
-          tau_p <- rv$tau_p[[group]]
-          tau_v <- rv$tau_v[[group]]
-          sigma <- rv$sigma[[group]]
-        }
+        pars <- .get_ind_pars(rv, group, seedList[[x]])
+        tau_p <- pars$tau_p
+        tau_v <- pars$tau_v
+        sigma <- pars$sigma
         
         rv$dev$tbl <- rbind(
           rv$dev$tbl,
@@ -1703,24 +1638,10 @@ mod_comp_m_server <- function(id, rv,
             group <- ifelse(nm %in% groups[[2]]$A, "A", "B")
           }
           
-          if (rv$add_ind_var) {
-            tau_p <- extract_pars(
-              simulate_seeded(rv$meanfitList[[group]],
-                              seedList[[i]]),
-              "position")[[1]]
-            tau_v <- extract_pars(
-              simulate_seeded(rv$meanfitList[[group]],
-                              seedList[[i]]),
-              "velocity")[[1]]
-            sigma <- extract_pars(
-              simulate_seeded(rv$meanfitList[[group]],
-                              seedList[[i]]),
-              "sigma")[[1]]
-          } else {
-            tau_p <- rv$tau_p[[group]]
-            tau_v <- rv$tau_v[[group]]
-            sigma <- rv$sigma[[group]]
-          }
+          pars <- .get_ind_pars(rv, group, seedList[[i]])
+          tau_p <- pars$tau_p
+          tau_v <- pars$tau_v
+          sigma <- pars$sigma
           
           seed <- as.character(seedList[[i]])
           hr_truth <- truthList[[seed]]$area
@@ -1731,9 +1652,10 @@ mod_comp_m_server <- function(id, rv,
             error = function(e) e)
           
           if (is.null(akdeList[[i]]) ||
-              is.null(tmpsum) || length(tmpsum) == 0 ||
+              is.null(tmpsum) || inherits(tmpsum, "error") ||
+              length(tmpsum) == 0 ||
               any(tmpsum[[1]] == 0) ||
-              inherits(tmpsum, "error") || N1 < 0.001) {
+              length(N1) != 1 || !is.finite(N1) || N1 < 0.001) {
             
             out_est_df <- out_est_df %>%
               dplyr::add_row(
@@ -1760,7 +1682,7 @@ mod_comp_m_server <- function(id, rv,
             next
           }
           
-          tmpname <- rownames(summary(akdeList[[i]])$CI)
+          tmpname <- rownames(tmpsum$CI)
           tmpunit <- extract_units(tmpname[grep('^area', tmpname)])
           
           out_est_df <- out_est_df %>%
@@ -1792,8 +1714,8 @@ mod_comp_m_server <- function(id, rv,
               area_error = out_err_df[i, ]))
         }
         
-        rv$hrEst <<- rbind(rv$hrEst, out_est_df)
-        rv$hrErr <<- rbind(rv$hrErr, out_err_df)
+        rv$hrEst <- rbind(rv$hrEst, out_est_df)
+        rv$hrErr <- rbind(rv$hrErr, out_err_df)
         
         rv$hr_completed <- TRUE
       }
@@ -1905,9 +1827,19 @@ mod_comp_m_server <- function(id, rv,
         for (i in seq_along(ctsdList)) {
           
           sdList <- ctsdList[[i]]
+          
+          grp <- if (rv$grouped) {
+            if (names(simList)[i] %in%
+                as.character(groups[[2]]$A)) "A" else "B"
+          } else "All"
+          
+          truefit <- list(get_true_fit(
+            rv, group = grp, seed = as.integer(names(simList)[i])))
+          names(truefit) <- names(simList)[i]
+          
           pathList[[i]] <- estimate_trajectory(
             data = simList[i],
-            fit = simfitList[i],
+            fit = truefit,
             groups = if (rv$grouped) groups[[2]] else NULL,
             dur = rv$dur,
             tau_v = rv$tau_v,
@@ -1925,15 +1857,15 @@ mod_comp_m_server <- function(id, rv,
           }
           
           truth <- sum(pathList[[i]]$dist, na.rm = TRUE)
-          unit_old <- rv$speedEst$unit[i]
+          unit_old <- out_est_df$unit[i]
           
-          if (!is.na(rv$speedEst$est[i])) {
+          if (!is.na(out_est_df$est[i])) {
             
-            dist_lci <- (unit_new %#% rv$speedEst$lci[i]
+            dist_lci <- (unit_new %#% out_est_df$lci[i]
                          %#% unit_old) * dur_days
-            dist_est <- (unit_new %#% rv$speedEst$est[i]
+            dist_est <- (unit_new %#% out_est_df$est[i]
                          %#% unit_old) * dur_days
-            dist_uci <- (unit_new %#% rv$speedEst$uci[i]
+            dist_uci <- (unit_new %#% out_est_df$uci[i]
                          %#% unit_old) * dur_days
             
             dist_unit <- "kilometers"
@@ -1974,24 +1906,10 @@ mod_comp_m_server <- function(id, rv,
               "A", "B")
           }
           
-          if (rv$add_ind_var) {
-            tau_p <- extract_pars(
-              simulate_seeded(rv$meanfitList[[group]],
-                              seedList[[i]]),
-              "position")[[1]]
-            tau_v <- extract_pars(
-              simulate_seeded(rv$meanfitList[[group]],
-                              seedList[[i]]),
-              "velocity")[[1]]
-            sigma <- extract_pars(
-              simulate_seeded(rv$meanfitList[[group]],
-                              seedList[[i]]),
-              "sigma")[[1]]
-          } else {
-            tau_p <- rv$tau_p[[group]]
-            tau_v <- rv$tau_v[[group]]
-            sigma <- rv$sigma[[group]]
-          }
+          pars <- .get_ind_pars(rv, group, seedList[[i]])
+          tau_p <- pars$tau_p
+          tau_v <- pars$tau_v
+          sigma <- pars$sigma
           
           rv$sd$tbl <- rbind(
             rv$sd$tbl,
@@ -2104,7 +2022,7 @@ mod_comp_m_server <- function(id, rv,
           truth <- truth_summarized[["All"]]
         }
         
-        rv$metaEst <<- rbind(rv$metaEst, data.frame(
+        rv$metaEst <- rbind(rv$metaEst, data.frame(
           type = out$type,
           group = "All",
           "lci" = tmp[[1]],
@@ -2112,7 +2030,7 @@ mod_comp_m_server <- function(id, rv,
           "uci" = tmp[[3]],
           unit = tmpunit))
         
-        rv$metaErr <<- rbind(rv$metaErr, data.frame(
+        rv$metaErr <- rbind(rv$metaErr, data.frame(
           type = out$type,
           group = "All",
           "lci" = ((tmp[[1]] %#% tmpunit) - truth) / truth,
@@ -2170,14 +2088,14 @@ mod_comp_m_server <- function(id, rv,
             truth_B <- truth_summarized[["B"]]
           }
           
-          rv$metaEst_groups <<- rbind(rv$metaEst_groups, data.frame(
+          rv$metaEst_groups <- rbind(rv$metaEst_groups, data.frame(
             type = out_groups$type,
             group = "A",
             lci = tmpA[[1]],
             est = tmpA[[2]],
             uci = tmpA[[3]],
             unit = tmpunitA))
-          rv$metaEst_groups <<- rbind(rv$metaEst_groups, data.frame(
+          rv$metaEst_groups <- rbind(rv$metaEst_groups, data.frame(
             type = out_groups$type,
             group = "B",
             lci = tmpB[[1]],
@@ -2185,13 +2103,13 @@ mod_comp_m_server <- function(id, rv,
             uci = tmpB[[3]],
             unit = tmpunitB))
           
-          rv$metaErr_groups <<- rbind(rv$metaErr_groups, data.frame(
+          rv$metaErr_groups <- rbind(rv$metaErr_groups, data.frame(
             type = out_groups$type,
             group = "A",
             lci = ((tmpA[[1]] %#% tmpunitB) - truth_A) / truth_A,
             est = ((tmpA[[2]] %#% tmpunitB) - truth_A) / truth_A,
             uci = ((tmpA[[3]] %#% tmpunitB) - truth_A) / truth_A))
-          rv$metaErr_groups <<- rbind(rv$metaErr_groups, data.frame(
+          rv$metaErr_groups <- rbind(rv$metaErr_groups, data.frame(
             type = out_groups$type,
             group = "B",
             lci = ((tmpB[[1]] %#% tmpunitB) - truth_B) / truth_B,
