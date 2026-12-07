@@ -196,7 +196,7 @@
     truthList <- setNames(lapply(set_target, function(target) {
       
       if (target == "hr") {
-        out <- get_true_hr(
+        out <- get_expected_area(
           data = if (!summarized) rv$simList else NULL,
           sigma = rv$sigma,
           ind_var = FALSE,
@@ -207,7 +207,7 @@
       }
       
       if (target == "ctsd") {
-        out <- get_true_speed(
+        out <- get_expected_speed(
           data = if (!summarized) rv$simList else NULL,
           tau_p = rv$tau_p,
           tau_v = rv$tau_v,
@@ -228,7 +228,7 @@
     truthList <- setNames(lapply(set_target, function(target) {
       
       if (target == "hr") {
-        out <- get_true_hr(
+        out <- get_expected_area(
           data = if (!summarized) rv$simList else NULL,
           sigma = rv$sigma,
           ind_var = rv$add_ind_var,
@@ -240,7 +240,7 @@
       }
       
       if (target == "ctsd") {
-        out <- get_true_speed(
+        out <- get_expected_speed(
           data = if (!summarized) rv$simList else NULL,
           tau_p = rv$tau_p,
           tau_v = rv$tau_v,
@@ -1130,7 +1130,7 @@
   if ("hr" %in% rv$set_target) {
     
     akdeList <- out_replicate$data$akdeList
-    truthList <- get_true_hr(
+    truthList <- get_expected_area(
       data = simList,
       seed = seedList,
       sigma = rv$sigma,
@@ -1246,7 +1246,7 @@
     rv$sd_completed <- TRUE
     ctsdList <- out_replicate$data$ctsdList
     
-    truthList <- get_true_speed(
+    truthList <- get_expected_speed(
       data = simList,
       seed = seedList,
       
@@ -1455,41 +1455,4 @@
   
   return(out_replicate$summary)
   
-}
-
-
-#' Show a toast notification
-#' 
-#' @noRd
-.toast <- function(type, message, timeout = (type == "success")) {
-  
-  opts <- list(progressBar = FALSE,
-               closeButton = TRUE,
-               preventDuplicates = TRUE,
-               positionClass = "toast-bottom-right")
-  
-  if (timeout) opts <- c(list(timeOut = 3000,
-                              extendedTimeOut = 3500), opts)
-  
-  shinyFeedback::showToast(type = type,
-                           message = message,
-                           .options = opts)
-  return(invisible(NULL))
-}
-
-
-#' Show the module's loading spinner
-#' 
-#' @noRd
-.spinner <- function(prefix, highlight) {
-  
-  shinybusy::show_modal_spinner(
-    spin = "fading-circle",
-    color = "var(--sea)",
-    text = tagList(span(
-      style = "font-size: 18px;",
-      span(prefix, style = "color: #797979;"),
-      wrap_none(span(highlight, class = "cl-sea"),
-                span("...", style = "color: #797979;")))))
-  return(invisible(NULL))
 }

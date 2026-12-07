@@ -1382,7 +1382,7 @@ mod_tab_ctsd_server <- function(id, rv) {
       sdList <- estimating_speed()
       dataList <- estimating_speeds()
       
-      truthList <- get_true_speed(
+      truthList <- get_expected_speed(
         data = rv$simList,
         seed = rv$seedList,
         
@@ -2058,7 +2058,7 @@ mod_tab_ctsd_server <- function(id, rv) {
         tmpname <- rownames(ctsd_new[[1]])
         tmpunit <- extract_units(tmpname[grep("speed", tmpname)])
         
-        truthList <- get_true_speed(
+        truthList <- get_expected_speed(
           data = rv$sd$simList[[1]],
           seed = rv$seedList[[set_id]],
           

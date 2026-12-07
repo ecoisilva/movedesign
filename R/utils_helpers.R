@@ -46,8 +46,7 @@ quiet <- function(x) {
 #' Check single logical (TRUE/FALSE)
 #' 
 #' @noRd
-.check_logical <- function(x,
-                           name = deparse(substitute(x))) {
+.check_logical <- function(x, name = deparse(substitute(x))) {
   
   if (!is.logical(x) || length(x) != 1) {
     stop(sprintf("%s must be TRUE or FALSE", name))
@@ -62,6 +61,115 @@ quiet <- function(x) {
   if (!is.numeric(x) || length(x) != 1 || x < 1 || x %% 1 != 0) {
     stop(sprintf("%s must be a positive integer", name))
   }
+}
+
+# Keep rows corresponding to the requested grouping structure
+#' 
+#' @noRd
+.keep_groups <- function(df, grouped) {
+  
+  keep <- if (grouped) df$group != "All" else df$group == "All"
+  return(df[which(keep), , drop = FALSE])
+}
+
+# Assign an individual to group A or B
+#' 
+#' @noRd
+.group_of <- function(id, groups) {
+  
+  if (is.null(groups)) return(1)
+  if (as.character(id) %in% as.character(groups$A)) "A" else "B"
+}
+
+# Safely extract degrees of freedom from a model object
+#' 
+#' @noRd
+.safe_extract_dof <- function(obj, par) {
+  
+  out <- tryCatch(extract_dof(obj, par), error = function(e) NULL)
+  if (length(out) == 0) NULL else out[[1]]
+}
+
+# Calculate relative error of an estimate or confidence interval
+#' 
+#' @noRd
+.rel_error <- function(ci, truth, unit = NULL) {
+  
+  if (!is.null(unit)) ci <- ci %#% unit
+  (ci - truth) / truth
+}
+
+# Create a row containing an estimate and its confidence interval
+#' 
+#' @noRd
+.est_row <- function(seed, ci, unit) {
+  
+  data.frame(seed = seed,
+             lci = ci[[1]],
+             est = ci[[2]],
+             uci = ci[[3]],
+             unit = unit)
+}
+
+# Create a row containing relative error and its confidence interval
+#' 
+#' @noRd
+.err_row <- function(seed, err) {
+  
+  data.frame(seed = seed,
+             lci = err[[1]],
+             est = err[[2]],
+             uci = err[[3]])
+}
+
+# Create an estimate row containing missing values
+#' 
+#' @noRd
+.na_est_row <- function(seed) .est_row(seed, rep(NA, 3), NA)
+
+# Create an error row containing missing values
+#' 
+#' @noRd
+.na_err_row <- function(seed) .err_row(seed, rep(NA, 3))
+
+# Combine corresponding components across a list of result objects
+#' 
+#' @noRd
+.bind_parts <- function(rows) {
+  
+  if (length(rows) == 0) return(list())
+  parts <- names(rows[[1]])
+  stats::setNames(
+    lapply(parts, function(p) 
+      do.call(rbind, lapply(rows, `[[`, p))), parts)
+}
+
+#' Join replicate identifiers and metadata to a result table
+#' 
+#' @noRd
+.join_replicates <- function(tbl, replicate_dt) {
+  
+  if (is.null(tbl)) return(NULL)
+  key <- dplyr::distinct(
+    replicate_dt, .data$seed, .keep_all = TRUE)
+  
+  tmpl <- tbl$seed
+  key$seed <- if (is.factor(tmpl)) {
+    factor(as.character(key$seed), levels = levels(tmpl))
+  } else if (is.character(tmpl)) {
+    as.character(key$seed)
+  } else if (is.integer(tmpl)) {
+    as.integer(key$seed)
+  } else if (is.numeric(tmpl)) {
+    as.numeric(key$seed)
+  } else {
+    key$seed
+  }
+  
+  tbl <- dplyr::left_join(tbl, key, by = "seed")
+  tbl <- dplyr::rename(tbl, replicate = "rep")
+  
+  return(dplyr::distinct(tbl))
 }
 
 #' Check if a fitted model has a velocity process
@@ -432,8 +540,6 @@ extract_units <- function(input, name = NULL) {
 
 #' Add helper text
 #' 
-#' @importFrom dplyr %>%
-#' 
 #' @noRd
 help_text <- function(title, subtitle, content) {
   
@@ -682,11 +788,11 @@ theme_movedesign <- function(ft_size = 13,
           color = "#666666", hjust = .5),
         plot.margin = ggplot2::unit(c(0.2, 0.2, 0.3, 0.2), "cm"),
         
-        panel.grid.minor = ggplot2::element_line(colour = "#f7f7f7"),
-        panel.grid.major = ggplot2::element_line(colour = "#f7f7f7"),
+        panel.grid.minor = ggplot2::element_line(color = "#f7f7f7"),
+        panel.grid.major = ggplot2::element_line(color = "#f7f7f7"),
         
-        axis.text.x = ggplot2::element_text(colour = "#878787"),
-        axis.text.y = ggplot2::element_text(colour = "#878787"),
+        axis.text.x = ggplot2::element_text(color = "#878787"),
+        axis.text.y = ggplot2::element_text(color = "#878787"),
         axis.title.x = ggtext::element_markdown(
           hjust = 1, margin = ggplot2::margin(t = 2.5)),
         axis.title.y = ggtext::element_markdown(
@@ -707,11 +813,11 @@ theme_movedesign <- function(ft_size = 13,
           color = "#666666", hjust = .5),
         plot.margin = ggplot2::unit(c(0.2, 0.2, 0.3, 0.2), "cm"),
         
-        panel.grid.minor = ggplot2::element_line(colour = "#f7f7f7"),
-        panel.grid.major = ggplot2::element_line(colour = "#f7f7f7"),
+        panel.grid.minor = ggplot2::element_line(color = "#f7f7f7"),
+        panel.grid.major = ggplot2::element_line(color = "#f7f7f7"),
         
-        axis.text.x = ggplot2::element_text(colour = "#878787"),
-        axis.text.y = ggplot2::element_text(colour = "#878787"),
+        axis.text.x = ggplot2::element_text(color = "#878787"),
+        axis.text.y = ggplot2::element_text(color = "#878787"),
         axis.title.x = ggtext::element_markdown(
           hjust = 1, margin = ggplot2::margin(t = 2.5)),
         

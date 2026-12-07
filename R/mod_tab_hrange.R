@@ -1104,7 +1104,7 @@ mod_tab_hrange_server <- function(id, rv) {
       
       hrList <- estimating_hr()
       
-      truthList <- get_true_hr(
+      truthList <- get_expected_area(
         data = rv$simList,
         seed = rv$seedList,
         sigma = rv$sigma,
@@ -1571,9 +1571,12 @@ mod_tab_hrange_server <- function(id, rv) {
             "Estimating new ", msg_warning("home range"), "..."),
           detail = "This may take a while...")
         
+        
         akde_new <- estimating_hr_new()
-        truthList <- get_true_hr(
-          data = rv$hr$simList[[1]],
+        names(rv$hr$simList) <- rv$seedList[[set_id]]
+        
+        truthList <- get_expected_area(
+          data = rv$hr$simList,
           seed = rv$seedList[[set_id]],
           sigma = rv$sigma,
           
@@ -1775,7 +1778,7 @@ mod_tab_hrange_server <- function(id, rv) {
       }
       
       # Rendering home range estimate plot:
-      truthList <- get_true_hr(
+      truthList <- get_expected_area(
         data = rv$hr$simList[[1]],
         seed = rv$seedList[[nsim]],
         sigma = rv$sigma,

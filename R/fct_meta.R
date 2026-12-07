@@ -398,15 +398,12 @@ run_meta_resamples <- function(rv,
     
     if (max_draws > max(combinations_df$n_combinations,
                         na.rm = TRUE)) {
-      
       warning(paste0(
           "n_resamples = ", .msg(max_draws, "danger"),
           " exceeds the maximum number of unique combinations.",
           "\nOnly ", .msg(max(combinations_df$n_combinations),
                           "danger"),
-          " unique combination(s) will be drawn.\n"
-        ), call. = FALSE)
-      
+          " unique combination(s) will be drawn.\n"), call. = FALSE)
     }
     
     start_total <- Sys.time()

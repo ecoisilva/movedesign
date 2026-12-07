@@ -1061,7 +1061,7 @@ mod_tab_meta_server <- function(id, rv) {
         tmpunit <- extract_units(nms.obj[grep(name, nms.obj)])
         
         if (out$type == "hr") {
-          truth_summarized <- get_true_hr(
+          truth_summarized <- get_expected_area(
             sigma = rv$sigma,
             
             ind_var = rv$add_ind_var,
@@ -1074,7 +1074,7 @@ mod_tab_meta_server <- function(id, rv) {
         }
         
         if (out$type == "ctsd") {
-          truth_summarized <- get_true_speed(
+          truth_summarized <- get_expected_speed(
             data = rv$simList,
             seed = rv$seedList,
             
@@ -1124,7 +1124,7 @@ mod_tab_meta_server <- function(id, rv) {
           
           if (out_groups$type == "hr") {
             
-            truth_summarized <- get_true_hr(
+            truth_summarized <- get_expected_area(
               sigma = rv$sigma,
               ind_var = rv$add_ind_var,
               fit = if (rv$add_ind_var) rv$meanfitList else NULL,
@@ -1138,7 +1138,7 @@ mod_tab_meta_server <- function(id, rv) {
           
           if (out_groups$type == "ctsd") {
             
-            truth_summarized <- get_true_speed(
+            truth_summarized <- get_expected_speed(
               data = rv$simList,
               seed = rv$seedList,
               
@@ -1680,7 +1680,7 @@ mod_tab_meta_server <- function(id, rv) {
         if ("hr" %in% rv$set_target) {
           
           akdeList <- out_replicate$data$akdeList
-          truthList <- get_true_hr(
+          truthList <- get_expected_area(
             data = simList,
             seed = seedList,
             sigma = rv$sigma,
@@ -1809,7 +1809,7 @@ mod_tab_meta_server <- function(id, rv) {
           rv$sd_completed <- TRUE
           ctsdList <- out_replicate$data$ctsdList
           
-          truthList <- get_true_speed(
+          truthList <- get_expected_speed(
             data = simList,
             seed = seedList,
             
@@ -2214,7 +2214,7 @@ mod_tab_meta_server <- function(id, rv) {
         outList <- rv$akdeList
         x_label <- "Home range area (in "
         
-        truth_summarized <- get_true_hr(
+        truth_summarized <- get_expected_area(
           sigma = rv$sigma,
           ind_var = rv$add_ind_var,
           fit = if (rv$add_ind_var) rv$meanfitList else NULL,
@@ -2234,7 +2234,7 @@ mod_tab_meta_server <- function(id, rv) {
         outList <- rv$ctsdList
         x_label <- "Movement speed (in "
         
-        truth_summarized <- get_true_speed(
+        truth_summarized <- get_expected_speed(
           data = rv$simList,
           seed = rv$seedList,
           
@@ -2274,7 +2274,7 @@ mod_tab_meta_server <- function(id, rv) {
       
       if (rv$add_ind_var) {
         if (set_analysis == "hr") {
-          truthList <- get_true_hr(
+          truthList <- get_expected_area(
             data = rv$simList,
             seed = rv$seedList,
             sigma = rv$sigma,
@@ -2290,7 +2290,7 @@ mod_tab_meta_server <- function(id, rv) {
         }
         
         if (set_analysis == "ctsd") {
-          true_value <- get_true_speed(
+          true_value <- get_expected_speed(
             data = rv$simList,
             seed = rv$seedList,
             sigma = rv$sigma,
@@ -2440,7 +2440,7 @@ mod_tab_meta_server <- function(id, rv) {
         name <- "area"
         x_label <- "Home range area (in "
         
-        truth_summarized <- get_true_hr(
+        truth_summarized <- get_expected_area(
           sigma = rv$sigma,
           ind_var = rv$add_ind_var,
           fit = if (rv$add_ind_var) rv$meanfitList else NULL,
@@ -2459,7 +2459,7 @@ mod_tab_meta_server <- function(id, rv) {
         name <- "speed"
         x_label <- "Movement speed (in "
         
-        truth_summarized <- get_true_speed(
+        truth_summarized <- get_expected_speed(
           data = rv$simList,
           seed = rv$seedList,
           

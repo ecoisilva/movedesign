@@ -306,6 +306,8 @@ fitting_models <- function(obj,
                       has_groups = FALSE,
                       trace = FALSE) {
   
+  # Simulate data:
+  
   m_to_add <- if (!is.null(init_m)) init_m else m
   
   if (!has_groups) {
@@ -348,7 +350,7 @@ fitting_models <- function(obj,
     names(simList) <- unlist(seedList)
   }
   
-  # If there is tag failure:
+  # Tag failure:
   
   failed <- logical(length(simList))
   
@@ -375,7 +377,7 @@ fitting_models <- function(obj,
   
   rv$dev_failed <- c(rv$dev_failed, failed)
   
-  # If there is data loss:
+  # Fix loss:
   
   if (!is.null(rv$lost) && isTRUE(rv$lost$perc > 0)) {
     
@@ -387,7 +389,7 @@ fitting_models <- function(obj,
     })
   }
   
-  # If there are errors associated with each location:
+  # Location error:
   
   if (!is.null(rv$error) && isTRUE(rv$error > 0)) {
     
@@ -412,6 +414,8 @@ fitting_models <- function(obj,
   
   rv$simList <- c(rv$simList, simList)
   
+  # Fit movement models:
+  
   current_dur <- rv$dur$value %#% rv$dur$unit
   optimal_dur <- (rv$tau_p[[1]]$value[2] %#%
                     rv$tau_p[[1]]$unit[2]) * 30
@@ -426,18 +430,14 @@ fitting_models <- function(obj,
   if (identical(rv$set_analysis, "ctsd"))
     check_ok <- current_dti <= optimal_dti
   
-  # Fit movement models:
-  
   fitList <- lapply(seq_along(simList), function(x) {
-    
     guess <- ctmm::ctmm.guess(simList[[x]], interactive = FALSE)
     if (check_ok) ctmm::ctmm.fit(simList[[x]], guess, trace = FALSE)
     else ctmm::ctmm.select(simList[[x]], guess, trace = FALSE)
   })
   
+  names(fitList) <- names(simList)
   rv$simfitList <- c(rv$simfitList, fitList)
-  names(rv$simfitList) <- names(rv$simList)
-  req(length(rv$simList) == length(rv$simfitList))
   
   # Estimate home range area:
   
@@ -450,8 +450,8 @@ fitting_models <- function(obj,
         error = function(e) NULL)
     })
     
+    names(akdeList) <- names(simList)
     rv$akdeList <- c(rv$akdeList, akdeList)
-    names(rv$akdeList) <- names(rv$simList)
     
   } # end of if (hr)
   
@@ -465,15 +465,15 @@ fitting_models <- function(obj,
       seed = seedList,
       parallel = rv$parallel)
     
+    names(ctsdList) <- names(simList)
     rv$ctsdList <- c(rv$ctsdList, ctsdList)
-    names(rv$ctsdList) <- names(rv$simList)
     
     speedDatList <- lapply(seq_along(simList), function(x) {
       ctmm::speeds(simList[[x]], fitList[[x]], units = FALSE)
     })
     
+    names(speedDatList) <- names(simList)
     rv$speedDatList <- c(rv$speedDatList, speedDatList)
-    names(rv$speedDatList) <- names(rv$simList)
     
     trueList <- lapply(names(simList), function(nm) {
       grp <- if (has_groups) {
@@ -492,11 +492,12 @@ fitting_models <- function(obj,
       tau_v = rv$tau_v,
       seed = seedList)
     
+    names(pathList) <- names(simList)
     rv$pathList <- c(rv$pathList, pathList)
-    names(rv$pathList) <- names(rv$simList)
     
   } # end of if (ctsd)
   
   return(invisible(NULL))
   
 }
+

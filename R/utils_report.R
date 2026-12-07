@@ -221,7 +221,7 @@
   if ("Home range" %in% rv$which_question) {
     out_targets <- c(out_targets, "hr")
     
-    out_truth[["hr"]] <- get_true_hr(
+    out_truth[["hr"]] <- get_expected_area(
       sigma = rv$sigma,
       ind_var = rv$add_ind_var,
       fit = if (rv$add_ind_var) rv$meanfitList else NULL,
@@ -240,7 +240,7 @@
   if ("Speed & distance" %in% rv$which_question) {
     out_targets <- c(out_targets, "ctsd")
     
-    out_truth[["ctsd"]] <- get_true_speed(
+    out_truth[["ctsd"]] <- get_expected_speed(
       data = rv$simList,
       seed = rv$seedList,
       tau_p = rv$tau_p,

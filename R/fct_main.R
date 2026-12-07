@@ -1,6 +1,5 @@
-
 #' @title Simulate movement data from species parameters
-#'
+#' 
 #' @description
 #' Simulates continuous-time movement trajectories based on
 #' user-specified movement parameters. The function is designed to
@@ -15,10 +14,10 @@
 #'   to simulate. Defines the target population sample size. When
 #'   `grouped = TRUE`, this number is currently split evenly between
 #'   the two groups, so it must be even.
-#'   
+#' 
 #' @param tau_p Position autocorrelation timescale, corresponding to
 #'   the average *home range crossing time*.
-#'   
+#' 
 #'   Provide a list with two elements:
 #'   \itemize{
 #'     \item `value` - a numeric value (e.g. `6`)
@@ -41,38 +40,38 @@
 #' @param tau_v Velocity autocorrelation timescale, corresponding to
 #'   directional persistence (how long does an animal maintains a
 #'   consistent direction and speed before changing course).
-#'
+#' 
 #'   Same format as `tau_p`.
-#'
+#' 
 #' @param sigma Location variance parameter. Captures the overall
 #'   spatial extent of movement.
-#'
+#' 
 #'   Same format as `tau_p`.
-#'
+#' 
 #' @param dur Sampling duration. A list with elements `value`
 #'   (numeric) and `unit` (character).
-#'
+#' 
 #'   **Example:** `list(value = 3, unit = "months")`
-#'
+#' 
 #' @param dti Sampling interval between relocations.
 #'   A list with elements `value` (numeric) and `unit` (character).
-#'
+#' 
 #'   **Example:** `list(value = 2, unit = "hours")`
-#'
+#' 
 #' @param error Location error, in meters. This location
 #'   error is added to each simulated fix. Defaults to `0` (no error).
 #'   `NULL` is treated as `0`.
-#'
+#' 
 #' @param prob_failure Deployment disruption. Probability that a tag
 #'   fails before the end of the sampling period, truncating the
 #'   track (between `0` and `1`). Defaults to `0` (no failure).
 #'    `NULL` is treated as `0`.
-#'
+#' 
 #' @param prob_fixsuccess Fix success rate. Probability that any
 #'   individual fix is successfully recorded.
 #'   Values below `1` thin the sampling schedule at random. Defaults
 #'   to `1` (no data loss). `NULL` is treated as `1`.
-#'
+#' 
 #' @param set_target Character vector specifying the target metrics
 #'   to be evaluated in the study design workflow. Choose one or
 #'   both:
@@ -81,7 +80,7 @@
 #'     \item `"ctsd"` - continuous-time speed and distance
 #'   }
 #'   Defaults to `c("hr", "ctsd")`.
-#'
+#' 
 #' @param which_meta Character specifying the population-level
 #'   analytical target. Choose one:
 #'   \itemize{
@@ -90,20 +89,20 @@
 #'     \item `"ratio"` - compares the mean between groups A and B.
 #'       Requires `grouped = TRUE`.
 #'   }
-#'   
+#' 
 #' @param grouped Logical. Set to `TRUE` to simulate two distinct
 #'   groups (e.g. males and females) with different movement
 #'   parameters. When `TRUE`, all three parameter arguments
 #'   (`tau_p`, `tau_v`, `sigma`) must be named lists for both groups,
 #'   and `n_individuals` must be even. Defaults to `FALSE`.
-#'   
+#' 
 #' @param parallel Logical. Whether to use parallel processing
 #'   during model fitting. Defaults to `FALSE`.
-#'   
+#' 
 #' @param seed Optional integer. Random seed for reproducibility.
 #'   If `NULL` (default), a seed is chosen automatically and stored
 #'   in the returned object so results can be reproduced later.
-#'
+#' 
 #' @details
 #' 
 #' Each simulated trajectory represents a single continuously-tracked
@@ -121,7 +120,7 @@
 #' each using their own movement parameters but currently share the
 #' same sampling parameters (`dur` and `dti`).  Group structure
 #' only affects downstream inference when `which_meta = "ratio"`.
-#'
+#' 
 #' @note
 #' Results are only as informative as the parameters you provide.
 #' Where possible, derive parameters from real tracking data using
@@ -135,7 +134,7 @@
 #' to downstream functions such as `md_run()` or `md_replicate()`.
 #' It contains the simulated trajectories, fitted movement models,
 #' and all metadata needed for study design evaluation.
-#'
+#' 
 #' @examples
 #' if(interactive()) {
 #' 
@@ -149,7 +148,7 @@
 #'   sigma = list(value = 1, unit = "km^2"),
 #'   dur = list(value = 1, unit = "month"),
 #'   dti = list(value = 2, unit = "hours"))
-#'
+#' 
 #' # Two groups with different parameters:
 #' 
 #' input_grouped <- md_simulate(
@@ -170,12 +169,12 @@
 #'   dti = list(value = 2, unit = "hours"),
 #'   grouped = TRUE,
 #'   which_meta = "ratio")
-#'   
+#' 
 #' }
-#'
+#' 
 #' @seealso [md_prepare()] to derive parameters from real tracking
 #'   data.
-#'
+#' 
 #' @importFrom ctmm %#%
 #' 
 #' @family workflow_steps
@@ -205,18 +204,18 @@ md_simulate <- function(n_individuals = NULL,
   
   if (which_meta == "ratio") which_meta <- "compare"
   
-  if (missing(n_individuals) || 
+  if (missing(n_individuals) ||
       !is.numeric(n_individuals) ||
       length(n_individuals) != 1)
     stop("'n_individuals' must be a single integer.", call. = FALSE)
   
-  if (missing(dur) || 
+  if (missing(dur) ||
       !is.list(dur) ||
       !all(c("value", "unit") %in% names(dur)))
     stop("'dur' must be a list with elements 'value' and 'unit'.",
          call. = FALSE)
-  if (missing(dti) || 
-      !is.list(dti) || 
+  if (missing(dti) ||
+      !is.list(dti) ||
       !all(c("value", "unit") %in% names(dti)))
     stop("'dti' must be a list with elements 'value' and 'unit'.",
          call. = FALSE)
@@ -249,23 +248,21 @@ md_simulate <- function(n_individuals = NULL,
     if (!grouped) {
       .stop_if(
         !all(c("value", "unit") %in% names(x)),
-        paste0(name,
-               " must contain 'value' and 'unit'"))
+        paste0(name, " must contain 'value' and 'unit'"))
       .stop_if(
         length(x$value) != 1L || length(x$unit) != 1L,
-        paste0(name,
-               " must contain a single 'value' and 'unit'"))
+        paste0(name, " must contain a single 'value' and 'unit'"))
       
       return(list(All = .make_df(x$value[[1]], x$unit[[1]])))
     }
     
     .stop_if(
       !is.list(x) || is.null(names(x)),
-      paste0(name, 
+      paste0(name,
              " must be a named list when grouped = TRUE"))
     .stop_if(
       !identical(sort(names(x)), c("A", "B")),
-      paste0(name, 
+      paste0(name,
              " must be named 'A' and 'B' when grouped = TRUE"))
     
     out <- lapply(names(x), function(g) {
@@ -290,7 +287,7 @@ md_simulate <- function(n_individuals = NULL,
   }
   
   .validate_target <- function(set_target) {
-    if (!is.character(set_target) || anyDuplicated(set_target) || 
+    if (!is.character(set_target) || anyDuplicated(set_target) ||
         !all(set_target %in% c("hr", "ctsd"))) {
       stop("`set_target` must be 'hr', 'ctsd', or both.")
     }
@@ -469,7 +466,7 @@ md_simulate <- function(n_individuals = NULL,
 
 
 #' @title Prepare movement study design inputs
-#'
+#' 
 #' @description
 #' Prepares and validates all inputs needed to evaluate the study design
 #' of animal movement projects using parameters derived from empirical
@@ -483,38 +480,38 @@ md_simulate <- function(n_individuals = NULL,
 #' 
 #' @param species Character. A label for the focal species
 #'   (scientific or common name). Used for display and
-#'   bookkeeping only; does not affect results.
-#'   
+#'   bookkeeping only, does not affect outputs.
+#' 
 #' @param data A named list of telemetry objects, created with
 #'   [ctmm::as.telemetry()], to be used as the empirical basis for the
 #'   simulations. Each telemetry object must contain valid metadata
 #'   and timestamped locations.
-#'   
+#' 
 #' @param models (Optional) Named list of fitted movement
 #'   models, one per individual, created with `ctmm::ctmm.select()`.
 #'   Names must match those in `data`. If not supplied, models are
 #'   fitted automatically.
-#'   
+#' 
 #' @param n_individuals A single positive integer. The target number
 #'   of animals in the study design (equivalent to number of tags to
 #'   be deployed in the field). This defines the *population* sample
 #'   size used in downstream analyses, and does not need to match the
 #'   number of individuals in `data`.
-#'   
+#' 
 #' @param dur Study duration. A list with elements `value`
 #'   (numeric) and `unit` (character).
-#'   
+#' 
 #'   **Example:** `list(value = 2, unit = "months")`
-#'   
+#' 
 #'   Valid units: `"second"`, `"minute"`, `"hour"`,
 #'   `"day"`, `"month"`, `"year"`.
-#'
+#' 
 #' @param dti Sampling interval between consecutive GPS fixes.
 #'   A list with elements `value` (numeric) and `unit` (character).
 #'   Same valid units as `dur`.
-#'   
+#' 
 #'   **Example:** `list(value = 1, unit = "day")`
-#'   
+#' 
 #' @param set_target Character vector specifying the target metrics
 #'   to be evaluated in the study design workflow. Choose one or
 #'   both:
@@ -523,7 +520,7 @@ md_simulate <- function(n_individuals = NULL,
 #'     \item `"ctsd"` - continuous-time speed and distance
 #'   }
 #'   Defaults to `c("hr", "ctsd")`.
-#'   
+#' 
 #' @param error Location error, in meters. This location
 #'   error is added to each simulated fix. Defaults to `0` (no error).
 #'   `NULL` is treated as `0`.
@@ -535,7 +532,7 @@ md_simulate <- function(n_individuals = NULL,
 #'   individual fix is successfully recorded.
 #'   Values below `1` thin the sampling schedule at random. Defaults
 #'   to `1` (no data loss). `NULL` is treated as `1`.
-#'   
+#' 
 #' @param which_meta Character. Specifies the analytical target for
 #'   population-level inference. Choose one:
 #'   \itemize{
@@ -547,17 +544,17 @@ md_simulate <- function(n_individuals = NULL,
 #'       `data` to be a single telemetry object rather than
 #'       a list.
 #'   }
-#'   
+#' 
 #' @param add_individual_variation Logical. If `TRUE`, simulates
 #'   variation by drawing movement parameters from the population
 #'   distribution. This produces more realistic
 #'   between-individual variability. Defaults to `FALSE`.
-#'   
+#' 
 #' @param groups (Optional) A named list assigning individuals
 #'   to two groups, required when `which_meta = "ratio"`.
 #'   Each element is a character vector of individual names
 #'   (matching `data`).
-#'   
+#' 
 #'   **Example:**
 #'   ```r
 #'   list(
@@ -565,16 +562,16 @@ md_simulate <- function(n_individuals = NULL,
 #'     B = c("Animal_03", "Animal_04")
 #'   )
 #'   ```
-#'   
+#' 
 #' @param parallel Logical. Whether to use parallel processing
 #'   during model fitting. Defaults to `FALSE`.
-#'   
+#' 
 #' @param .seed (Optional) Integer. Random seed for reproducibility.
 #'   If `NULL` (default), a seed is chosen automatically and stored
 #'   in the returned object so results can be reproduced later.
 #'   Only needed to be specifiedwhen reproducing Shiny app analyses
 #'   in the R console.
-#'   
+#' 
 #' @details
 #' This function is designed to streamline and standardize the
 #' preparation of input data and study design parameters for
@@ -609,18 +606,17 @@ md_simulate <- function(n_individuals = NULL,
 #' 
 #' @examples
 #' if(interactive()) {
-#'   
+#' 
 #'   data(buffalo)
 #'   input <- md_prepare(
 #'     data = buffalo,
-#'     models = models,
 #'     species = "buffalo",
 #'     n_individuals = 5,
 #'     dur = list(value = 1, unit = "month"),
 #'     dti = list(value = 1, unit = "day"),
 #'     set_target = "hr",
 #'     which_meta = "mean")
-#'     
+#' 
 #'  summary(input)
 #' }
 #' 
@@ -629,7 +625,7 @@ md_simulate <- function(n_individuals = NULL,
 #'   parameters rather than empirical data,
 #'   [md_run()],
 #'   [md_replicate()].
-#'   
+#' 
 #' @importFrom ctmm %#%
 #' 
 #' @family workflow_steps
@@ -665,7 +661,7 @@ md_prepare <- function(species = NULL,
   }
   
   .validate_target <- function(set_target) {
-    if (!is.character(set_target) || anyDuplicated(set_target) || 
+    if (!is.character(set_target) || anyDuplicated(set_target) ||
         !all(set_target %in% c("hr", "ctsd"))) {
       stop("`set_target` must be 'hr', 'ctsd', or both.")
     }
@@ -673,30 +669,24 @@ md_prepare <- function(species = NULL,
   }
   
   .validate_meta <- function(which_meta, data) {
+    
     valid_meta <- c("mean", "ratio")
-    if (!is.null(which_meta) && !(which_meta %in% valid_meta)) {
-      stop("`which_meta` must be either NULL, 'mean', or 'ratio'.")
+    
+    if (!is.character(which_meta) ||
+        length(which_meta) != 1L ||
+        !(which_meta %in% valid_meta)) {
+      stop("`which_meta` must be \"mean\" or \"ratio\".",
+           call. = FALSE)
     }
-    if (is.null(which_meta)) {
-      if (!inherits(data, "telemetry")) {
-        stop(paste("If `which_meta` is NULL, 'data' must be a",
-                   "single 'telemetry' object."))
-      }
-      if (is.null(data$identity)) {
-        stop("If `which_meta` is NULL,",
-             "'data$identity' must not be NULL.")
-      }
-    } else {
-      if (!is.list(data)) {
-        stop(paste("If `which_meta` is 'mean' or 'ratio',",
-                   "'data' must be a list of telemetry objects."))
-      }
-      if (length(data) == 0 || !inherits(data[[1]], "telemetry")) {
-        stop(paste("If `which_meta` is 'mean' or 'ratio',",
-                   "'data' must be a list of telemetry objects."))
-      }
+    
+    if (!is.list(data) ||
+        length(data) == 0 ||
+        !inherits(data[[1]], "telemetry")) {
+      stop("`data` must be a list of telemetry objects.",
+           call. = FALSE)
     }
-    invisible(TRUE)
+    
+    return(invisible(TRUE))
   }
   
   .validate_sampling <- function(param, key = NULL) {
@@ -764,24 +754,24 @@ md_prepare <- function(species = NULL,
     prob_fixsuccess, "prob_fixsuccess", default = 1)
   
   if (!is.null(dur)) {
-    if (missing(dur) || 
+    if (missing(dur) ||
         !is.list(dur) ||
         !all(c("value", "unit") %in% names(dur)))
       stop("'dur' must be a list with elements 'value' and 'unit'.")
-    if (missing(dti) || 
-        !is.list(dti) || 
+    if (missing(dti) ||
+        !is.list(dti) ||
         !all(c("value", "unit") %in% names(dti)))
       stop("'dti' must be a list with elements 'value' and 'unit'.")
     .validate_sampling(dur, "dur")
   }
   
   if (!is.null(dti)) {
-    if (missing(dur) || 
+    if (missing(dur) ||
         !is.list(dur) ||
         !all(c("value", "unit") %in% names(dur)))
       stop("'dur' must be a list with elements 'value' and 'unit'.")
-    if (missing(dti) || 
-        !is.list(dti) || 
+    if (missing(dti) ||
+        !is.list(dti) ||
         !all(c("value", "unit") %in% names(dti)))
       stop("'dti' must be a list with elements 'value' and 'unit'.")
     .validate_sampling(dti, "dti")
@@ -790,30 +780,12 @@ md_prepare <- function(species = NULL,
   which_m <- ifelse(is.null(dur) && is.null(dti),
                     "get_all", "set_m")
   
+  group_labels <- NULL
+  
   if (!is.null(groups)) {
-    if (!is.list(groups) || length(groups) < 2) {
-      stop(paste("'groups' must be a named list with",
-                 "at least two groups."))
-    }
-    group_names <- names(groups)
-    if (any(group_names == "")) {
-      stop("All groups must be named in the 'groups' list.")
-    }
-    
-    # All individuals in groups must exist in data:
-    data_names <- names(data)
-    for (g in group_names) {
-      if (length(groups[[g]]) == 0) {
-        stop(sprintf(
-          "Group '%s' must contain at least one individual.", g))
-      }
-      absent <- setdiff(groups[[g]], data_names)
-      if (length(absent) > 0) {
-        stop(sprintf(
-          "Group '%s' contains individual not present in 'data': %s",
-          g, paste(absent, collapse = ", ")))
-      }
-    }
+    .grp <- .md_check_groups(groups, names(data))
+    groups <- .grp$groups
+    group_labels <- .grp$labels
   }
   
   if (!is.null(groups) && which_meta == "mean") {
@@ -824,6 +796,7 @@ md_prepare <- function(species = NULL,
       " `which_meta = \"ratio\"` to compare group means."
     ))
     groups <- NULL
+    group_labels <- NULL
   }
   
   if (which_meta == "ratio") {
@@ -838,7 +811,7 @@ md_prepare <- function(species = NULL,
   if (!info_ok) stop(
     "Each telemetry object in 'data' must have @info metadata.")
   
-  if (missing(n_individuals) || 
+  if (missing(n_individuals) ||
       !is.numeric(n_individuals) ||
       length(n_individuals) != 1)
     stop("'n_individuals' must be a single integer.")
@@ -846,12 +819,25 @@ md_prepare <- function(species = NULL,
   if (!is.null(groups) && n_individuals %% 2 != 0)
     stop("'n_individuals' must be even when 'groups' is not NULL.")
   
+  m_min <- 5
+  m_each <- if (!is.null(groups)) n_individuals / 2 else n_individuals
+  
+  if (m_each < m_min) {
+    warning(sprintf(
+      paste("Only %g tag%s%s requested,\n%g needed before the",
+            "spread across replicates is well estimated."),
+      m_each,
+      ifelse(m_each == 1, "", "s"),
+      ifelse(!is.null(groups), " per group", ""),
+      m_min), call. = FALSE)
+  }
+  
   # Fit or validate models:
   
   fitList <- if (is.null(models)) {
     fitting_models(data, parallel = parallel)
   } else {
-    if (!all(sapply(models, function(m) 
+    if (!all(sapply(models, function(m)
       inherits(m, c("ctmm", "ctmm.select")))))
       stop("Models must be from ctmm.select().")
     models
@@ -899,35 +885,40 @@ md_prepare <- function(species = NULL,
   
   if (!is.null(groups)) {
     
-    groups[[1]] <- groups
-    groups[[2]] <- list(A = c(), B = c())
-    names(groups) <- NULL
+    groups <- list(groups, list(A = c(), B = c()))
     
     fitA <- fitList[groups[[1]][["A"]]]
     fitB <- fitList[groups[[1]][["B"]]]
     
     meanfitA <- tryCatch(
-      mean_seeded(fitA, seedInit) %>% 
-        suppressMessages() %>% 
-        suppressWarnings() %>% 
+      mean_seeded(fitA, seedInit) %>%
+        suppressMessages() %>%
+        suppressWarnings() %>%
         quiet(),
       error = function(e) e)
     meanfitB <- tryCatch(
-      mean_seeded(fitB, seedInit) %>% 
-        suppressMessages() %>% 
-        suppressWarnings() %>% 
+      mean_seeded(fitB, seedInit) %>%
+        suppressMessages() %>%
+        suppressWarnings() %>%
         quiet(),
       error = function(e) e)
     
     if (inherits(meanfitA, "error") ||
         inherits(meanfitB, "error")) {
+      
+      failed <- c(
+        if (inherits(meanfitA, "error")) group_labels[["A"]],
+        if (inherits(meanfitB, "error")) group_labels[["B"]])
+      
       stop(paste0(
-        "Extraction ", .msg("failed", "danger"), 
-        " for one or both groups."))
+        "Extraction ", .msg("failed", "danger"),
+        " for group(s): ",
+        .msg(toString(failed), "danger")), call. = FALSE)
+      
     } else {
       meanfitList <- list(
-        "All" = meanfitList[[1]], 
-        "A" = meanfitA, 
+        "All" = meanfitList[[1]],
+        "A" = meanfitA,
         "B" = meanfitB)
     }
     
@@ -960,9 +951,9 @@ md_prepare <- function(species = NULL,
     })
     
     if (is.null(validate_A) || is.null(validate_B)) {
-      bug_group <- c()
-      if (is.null(validate_A)) bug_group <- c(bug_group, "A")
-      if (is.null(validate_B)) bug_group <- c(bug_group, "B")
+      bug_group <- c(
+        if (is.null(validate_A)) group_labels[["A"]],
+        if (is.null(validate_B)) group_labels[["B"]])
       
       stop("Validation ", .msg("failed", "danger"),
            " of group(s): ", .msg(toString(bug_group), "danger"))
@@ -975,29 +966,29 @@ md_prepare <- function(species = NULL,
         obj = fit[[x]],
         name = "sigma", meta = TRUE)[[1]])
     }))
-    names(sigma) <- c("All", "A", "B") 
+    names(sigma) <- c("All", "A", "B")
     
     tau_p <- c(tau_p, lapply(1:2, function(x) {
       suppressWarnings(extract_pars(
-        obj = fit[[x]], 
+        obj = fit[[x]],
         name = "position", meta = TRUE)[[1]])
     }))
-    names(tau_p) <- c("All", "A", "B") 
+    names(tau_p) <- c("All", "A", "B")
     
     if (!is.null(tau_v)) {
       tau_v <- c(tau_v, lapply(1:2, function(x) {
         suppressWarnings(extract_pars(
-          obj = fit[[x]], 
+          obj = fit[[x]],
           name = "velocity", meta = TRUE)[[1]])
       }))
-      names(tau_v) <- c("All", "A", "B") 
+      names(tau_v) <- c("All", "A", "B")
     }
     
-    mu <- list(array(0, dim = 2, 
+    mu <- list(array(0, dim = 2,
                      dimnames = list(c("x", "y"))),
-               array(0, dim = 2, 
+               array(0, dim = 2,
                      dimnames = list(c("x", "y"))),
-               array(0, dim = 2, 
+               array(0, dim = 2,
                      dimnames = list(c("x", "y"))))
     names(mu) <- c("All", "A", "B")
     
@@ -1022,6 +1013,7 @@ md_prepare <- function(species = NULL,
     add_ind_var = add_individual_variation,
     grouped = ifelse(!is.null(groups), TRUE, FALSE),
     groups = groups,
+    group_labels = group_labels,
     set_target = set_target,
     which_meta = which_meta,
     which_m = which_m,
@@ -1039,7 +1031,7 @@ md_prepare <- function(species = NULL,
 
 
 #' @title Run study design workflow
-#'
+#' 
 #' @description
 #' The main workhorse of the `movedesign` workflow. Runs one full round
 #' of simulation and analyses to evaluate whether the design meets its
@@ -1054,16 +1046,16 @@ md_prepare <- function(species = NULL,
 #' 
 #' @param design An object of class `movedesign_input`, as returned by
 #'   [md_prepare()] or [md_simulate()].
-#'   
+#' 
 #' @param trace Logical. If `TRUE` (default), prints progress messages
 #'   and elapsed time for each step. Set to `FALSE` for silent execution.
-#'   
+#' 
 #' @param .seeds (Optional) List of integer seeds, one per individual,
 #'   used to reproduce a previous run exactly.
 #'   Seeds from a prior run are stored in the `$seedList` slot of the
 #'   object returned by this function. Leave as `NULL` (default) for
 #'   a fresh run with automatically generated seeds.
-#'   
+#' 
 #' @return
 #' An object of class `movedesign_processed`, accepted by
 #' downstream functions such as [md_plot_preview()],
@@ -1077,14 +1069,14 @@ md_prepare <- function(species = NULL,
 #' reproduces the run exactly. This is particularly useful
 #' when replicating a result first produced in the Shiny
 #' app.
-#'
+#' 
 #' Typical workflow:
 #' \itemize{
 #'   \item Prepare a study design with [md_prepare()].
 #'   \item Run all simulations and analyses with [md_run()].
 #'   \item Summarize or plot outputs from the returned object.
 #' }
-#'
+#' 
 #' @seealso
 #' [md_prepare()] and [md_simulate()] to build the input
 #' object. [md_replicate()] to run the workflow multiple
@@ -1093,7 +1085,7 @@ md_prepare <- function(species = NULL,
 #' evaluation.
 #' [md_plot_preview()] and [md_compare_preview()] to inspect
 #' or compare these preliminary outputs.
-#'
+#' 
 #' @examples
 #' if(interactive()) {
 #' 
@@ -1107,7 +1099,7 @@ md_prepare <- function(species = NULL,
 #'   add_individual_variation = FALSE,
 #'   set_target = "hr",
 #'   which_meta = "mean")
-#'   
+#' 
 #' output <- md_run(input)
 #' }
 #' 
@@ -1127,6 +1119,13 @@ md_run <- function(design,
       is.na(trace)) {
     stop("'trace' must be TRUE or FALSE.",
          call. = FALSE)
+  }
+  
+  if (is.null(design$dur) || is.null(design$dti)) {
+    stop(paste(
+      "No sampling schedule set on this design.",
+      "\n  Set both, or call `md_optimize()` instead."),
+      call. = FALSE)
   }
   
   start_total <- Sys.time()
@@ -1197,7 +1196,7 @@ md_run <- function(design,
   
   if (design$error_m > 0)
     design$simList <- suppressMessages(.trigger_error(
-    design$simList, error = design$error_m))
+      design$simList, error = design$error_m))
   
   if (trace) writeLines(paste0(
     crayon::yellow("  \u2015\u2015\u2015\u2015\u2015\u2015"),
@@ -1238,7 +1237,16 @@ md_run <- function(design,
     if (n_valid == 0)
       stop("The movement model is fractal in all simulations.")
     
+    if (n_total >= 2L && n_valid < 2L)
+      stop(paste(
+        "Only one individual has a finite speed estimate; the",
+        "movement model was fractal for the rest.",
+        "\n  Population-level inference needs at least two.",
+        "\n  Shorten the sampling interval, or add tags."),
+        call. = FALSE)
+    
     n_fractal <- n_total - n_valid
+    
     if (n_fractal > 0) {
       warning(paste0(
         "The movement model is fractal in ",
@@ -1247,7 +1255,7 @@ md_run <- function(design,
     }
   }
   
-  # message("\nExecution ended: ", 
+  # message("\nExecution ended: ",
   #         crayon::yellow(crayon::bold(
   #           format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z"))))
   
@@ -1284,7 +1292,7 @@ md_run <- function(design,
 
 
 #' @title Merge multiple simulation outputs
-#'
+#' 
 #' @description
 #' Pools two or more [md_run()] outputs into a single
 #' `movedesign_processed` object by concatenating all simulated
@@ -1299,7 +1307,7 @@ md_run <- function(design,
 #' instead assigns a replicate ID to each [md_run()] output and
 #' aggregates population-level inference across them, keeping each
 #' run as a separate replicate.
-#'
+#' 
 #' Call `md_merge()` directly only when you have run [md_run()]
 #' separately and need to pool the raw outputs before downstream
 #' analyses.
@@ -1307,7 +1315,7 @@ md_run <- function(design,
 #' @param x Either a list of `movedesign_processed` objects, or the
 #'   first of multiple objects passed individually. All objects must
 #'   share the same `set_target` and sampling parameters.
-#'   
+#' 
 #' @param ... Reserved for internal use.
 #' 
 #' @details
@@ -1338,21 +1346,21 @@ md_run <- function(design,
 #'     add_individual_variation = FALSE,
 #'     set_target = "hr",
 #'     which_meta = "mean")
-#'
+#' 
 #'   output1 <- md_run(input)
 #'   output2 <- md_run(input)
-#'
+#' 
 #'   # Both of the following are equivalent:
-#'
+#' 
 #'   md_merge(output1, output2)
 #'   md_merge(list(output1, output2))
-#'   
+#' 
 #' }
-#'
+#' 
 #' @seealso
 #'   [md_prepare],
 #'   [md_run]
-#'
+#' 
 #' @export
 md_merge <- function(x, ...) {
   
@@ -1414,7 +1422,7 @@ md_merge <- function(x, ...) {
   metadata_fields <- c(
     "data", "data_type",
     "get_species", "n_individuals",
-    "dur", "dti", 
+    "dur", "dti",
     "error", "error_m",
     "prob_failure", "prob_fixsuccess",
     "add_ind_var",
@@ -1448,7 +1456,7 @@ md_merge <- function(x, ...) {
           }, logical(1))
           
         }
-       
+        
       } else {
         identicals <- vapply(vals[-1], function(v)
           identical(v, vals[[1]]), logical(1))
@@ -1458,7 +1466,7 @@ md_merge <- function(x, ...) {
         mismatches[[field]] <- vals
         if (field %in% c("tau_p", "tau_v")) {
           stop(sprintf(
-            "Metadata field '%s' does not match at precision 0.1", 
+            "Metadata field '%s' does not match at precision 0.1",
             field))
         }
       } else {
@@ -1515,7 +1523,7 @@ md_merge <- function(x, ...) {
   
   # Merge optional outputs
   combined_akdeList <- if (
-    "hr" %in% set_target_all && 
+    "hr" %in% set_target_all &&
     all(sapply(outs, function(x) "akdeList" %in% names(x)))) {
     .merge_named_lists(outs, "akdeList")
   } else NULL
@@ -1528,7 +1536,8 @@ md_merge <- function(x, ...) {
   
   meta <- outs[[1]][metadata_fields]
   meta$meanfitList <- outs[[1]]$meanfitList
-  meta$n_individuals <- length(combined_simList)
+  meta$n_tags_total <- length(combined_simList)
+  
   out <- c(meta, list(
     simList = combined_simList,
     simfitList = combined_simfitList,
@@ -1545,7 +1554,7 @@ md_merge <- function(x, ...) {
 
 
 #' @title Stack simulation outputs as replicates
-#'
+#' 
 #' @description
 #' Assigns a replicate ID to each [md_run()] output, re-runs
 #' population-level resampling for each, and aggregates inference
@@ -1568,11 +1577,11 @@ md_merge <- function(x, ...) {
 #' @param obj A list of `movedesign_processed` objects, each
 #'   returned by [md_run()]. All objects must share the same
 #'   `set_target`, `dur`, and `dti`.
-#'   
+#' 
 #' @param error_threshold Numeric. The acceptable error
 #'   threshold used when summarising estimation performance across
 #'   replicates (e.g. `0.05` for 5%).
-#'   
+#' 
 #' @param ... Reserved for internal use.
 #' 
 #' @return
@@ -1602,7 +1611,7 @@ md_stack <- function(obj, error_threshold = 0.05, ...) {
       obj[[i]], set_target = obj[[i]]$set_target,
       iter_step = 1,
       subpop = obj[[i]]$grouped,
-      randomize = FALSE, 
+      randomize = FALSE,
       trace = FALSE,
       .automate_seq = FALSE)
     outputs[[i]]$sample <- i
@@ -1668,43 +1677,59 @@ md_stack <- function(obj, error_threshold = 0.05, ...) {
 #'   object from a previous call of this function. Passing a
 #'   `movedesign_output` appends `n_replicates` to
 #'   the existing results.
-#'   
+#' 
 #' @param n_replicates A single positive integer. The number of
 #'   independent replicates to run. Must be at least `5`. Start with
 #'   a modest number (*e.g.*, `20`), then use [md_check()] to assess
 #'   convergence. If convergence has not been reached, pass the
 #'   output back to this function to append more replicates.
-#'   
+#' 
 #' @param verbose Logical. If `TRUE` (default), evaluates
 #'   population-level inference at every *population* sample size
 #'   up to `n_individuals`, saving results at each step. This shows how
 #'   estimation performance changes as sample size grows. If `FALSE`,
 #'   inference is run only once at the maximum sample size defined
 #'   by `n_individuals` in [`md_prepare()`].
-#'   
+#' 
 #' @param trace Logical. If `TRUE` (default), prints progress and
 #'   timing messages to the console for each replicate. Set to `FALSE`
 #'   for silent execution.
-#'   
+#' 
 #' @param parallel Logical. If `TRUE`, runs replicates in parallel.
 #'   Defaults to `FALSE`. Not supported on Windows, where execution
 #'   falls back to sequential automatically.
-#'   
+#' 
 #' @param error_threshold Numeric. The acceptable error
 #'   threshold used when summarising estimation performance across
 #'   replicates (e.g. `0.05` for 5%).
-#'   
+#' 
 #' @param ncores Integer. Number of CPU cores to use when
 #'   `parallel = TRUE`. Defaults to all available cores via
 #'   [parallel::detectCores()]. Ignored when `parallel = FALSE` or
 #'   on Windows.
-#'   
+#' 
+#' @param auto_replicate Logical. If `TRUE`, the replicate count
+#'   needed to settle the verdict is computed once from the run
+#'   just completed, and that many further replicates are added in
+#'   a single extension. Defaults to `FALSE`.
+#' 
+#'   The target is fixed before any further replicate is run, and
+#'   the run is never extended twice. Re-checking after each
+#'   replicate and stopping at the first agreement would be
+#'   optional stopping: the estimates are noisy, so the run would
+#'   halt on a favourable fluctuation and designs would clear the
+#'   threshold more often than they should.
+#' 
+#' @param auto_max Integer. Largest total replicate count
+#'   `auto_replicate` will ask for. Beyond it no replicates are
+#'   added and the reason is reported. Defaults to `100`.
+#' 
 #' @param ... Reserved for internal use.
-#'
+#' 
 #' @return
 #' An object of class `movedesign_output`, accepted by [md_check()],
 #' [md_plot()], and [md_plot_replicates()].
-#'
+#' 
 #' @details
 #' Each replicate calls [md_run()] with a unique random seed,
 #' ensuring results are statistically independent. If the function is
@@ -1725,7 +1750,7 @@ md_stack <- function(obj, error_threshold = 0.05, ...) {
 #' discarding completed work.
 #' 
 #' ## Assessing convergence
-#'
+#' 
 #' There is no universal rule for how many replicates are sufficient.
 #' After an initial run, use [md_check()] to evaluate whether the
 #' cumulative mean of the tracked error metric has stabilised across
@@ -1733,7 +1758,7 @@ md_stack <- function(obj, error_threshold = 0.05, ...) {
 #' `movedesign_output` object back to [md_replicate()] to append
 #' more replicates without discarding completed work. Repeat until
 #' [md_check()] confirms convergence.
-#'
+#' 
 #' @seealso
 #'   [md_prepare()] and [md_simulate()] to build the input object.
 #'   [md_run()] for a single exploratory run before committing to
@@ -1758,10 +1783,10 @@ md_stack <- function(obj, error_threshold = 0.05, ...) {
 #'     grouped = FALSE,
 #'     set_target = "hr",
 #'     which_meta = "mean")
-#'   
+#' 
 #'   output <- md_replicate(input, n_replicates = 5)
 #'   md_check(output)
-#'   
+#' 
 #'   # Append more replicates to an existing result:
 #'   output <- md_replicate(output, n_replicates = 10)
 #' }
@@ -1775,9 +1800,25 @@ md_replicate <- function(obj,
                          parallel = FALSE,
                          error_threshold = 0.05,
                          ncores = parallel::detectCores(),
+                         auto_replicate = FALSE,
+                         auto_max = 100L,
                          ...) {
   
   stopifnot(is.numeric(n_replicates) && n_replicates > 0)
+  
+  if (!is.logical(auto_replicate) ||
+      length(auto_replicate) != 1L ||
+      is.na(auto_replicate)) {
+    stop("'auto_replicate' must be TRUE or FALSE.", call. = FALSE)
+  }
+  
+  if (!is.numeric(auto_max) ||
+      length(auto_max) != 1L ||
+      !is.finite(auto_max) ||
+      auto_max < 1) {
+    stop("'auto_max' must be a single positive number.",
+         call. = FALSE)
+  }
   
   is_input <- inherits(obj, "movedesign_input")
   is_output <- inherits(obj, "movedesign_output")
@@ -1830,7 +1871,7 @@ md_replicate <- function(obj,
   completed <- 0
   
   start_total <- Sys.time()
-  message("Execution started: ", 
+  message("Execution started: ",
           crayon::yellow(crayon::bold(
             format(start_total, "%Y-%m-%d %H:%M:%S %Z"))))
   
@@ -1840,7 +1881,7 @@ md_replicate <- function(obj,
     if (sysname != "Windows" && parallel) {
       
       tmp <- parallel::mclapply(
-        seq_len(n_replicates), 
+        seq_len(n_replicates),
         .worker, mc.cores = ncores)
       
       for (i in seq_len(n_replicates)) {
@@ -1853,7 +1894,7 @@ md_replicate <- function(obj,
       
       cl <- parallel::makeCluster(ncores)
       tmp <- tryCatch(parallel::parLapply(
-          cl, seq_len(n_replicates), .worker),
+        cl, seq_len(n_replicates), .worker),
         finally = parallel::stopCluster(cl))
       
       for (i in seq_len(n_replicates)) {
@@ -1950,17 +1991,17 @@ md_replicate <- function(obj,
   if (trace) {
     
     message(.msg(sprintf(
-      "Replication completed! %s replicates merged.", 
+      "Replication completed! %s replicates merged.",
       completed), "success"))
     
     if (completed < n_replicates) {
       message(.msg(sprintf(
-        "Warning: Only %s out of %s replicates were run.", 
+        "Warning: Only %s out of %s replicates were run.",
         completed, n_replicates), "warning"))
     }
     
     message(.msg(
-      sprintf("Total number of simulations: %s", 
+      sprintf("Total number of simulations: %s",
               if (!is.null(merged))
                 length(merged$simList) else 0), "success"))
   }
@@ -1981,12 +2022,48 @@ md_replicate <- function(obj,
          error_threshold = error_threshold,
          verbose = verbose), class = "movedesign")
   class(out) <- unique(c("movedesign_output", class(out)))
+  
+  # One extension, to a count fixed before it starts. The call
+  # below passes `auto_replicate = FALSE`, so a run is never
+  # extended twice however far the second run lands from the
+  # target.
+  
+  if (isTRUE(auto_replicate) && completed > 0L) {
+    
+    chk <- tryCatch(
+      suppressWarnings(md_check(
+        out, error_threshold = error_threshold, plot = FALSE)),
+      error = function(e) NULL)
+    
+    if (!is.null(chk)) {
+      
+      plan <- .md_auto_target(
+        chk$diagnostics_table,
+        n_reps = offset + completed,
+        n_max = as.integer(auto_max))
+      
+      message(plan$reason)
+      
+      if (plan$more > 0L) {
+        return(md_replicate(
+          out,
+          n_replicates = plan$more,
+          verbose = verbose,
+          trace = trace,
+          parallel = parallel,
+          error_threshold = error_threshold,
+          ncores = ncores,
+          auto_replicate = FALSE))
+      }
+    }
+  }
+  
   return(out)
 }
 
 
 #' @title Preview plot for movedesign workflow outputs (single replicate)
-#'
+#' 
 #' @description
 #' Generates a quick visualization of relative error for home range or
 #' movement speed estimation from a single replicate of a movedesign
@@ -2003,20 +2080,20 @@ md_replicate <- function(obj,
 #' 
 #' @param obj An object of class `movedesign_processed`, as returned
 #'   by [md_run()].
-#'   
+#' 
 #' @param n_resamples A single positive integer. The number of
 #'   random combinations of individuals generated at each population
 #'   sample size. Each combination produces one population-level
 #'   estimate. Set to `NULL` to plot raw estimates without
 #'   resampling.
-#'   
+#' 
 #' @param error_threshold Numeric. Relative error threshold shown as
 #'   a reference line in the plot (e.g. `0.05` for 5%).
-#'   
+#' 
 #' @param pal A character vector of two colors, used for estimates
 #'   within and outside the error threshold respectively.
 #'   Defaults to `c("#007d80", "#A12C3B")`.
-#'   
+#' 
 #' @param ... Reserved for internal use.
 #' 
 #' @return
@@ -2033,7 +2110,7 @@ md_replicate <- function(obj,
 #' 
 #' @examples
 #' if (interactive()) {
-#'   
+#' 
 #'   data(buffalo)
 #'   input <- md_prepare(
 #'     data = buffalo,
@@ -2046,7 +2123,7 @@ md_replicate <- function(obj,
 #'     grouped = TRUE,
 #'     set_target = "hr",
 #'     which_meta = "mean")
-#'   
+#' 
 #'   output <- md_run(input)
 #'   md_plot_preview(output, error_threshold = 0.05)
 #' }
@@ -2055,7 +2132,7 @@ md_replicate <- function(obj,
 #'   [md_run()] to generate the input object.
 #'   [md_replicate()] for robust outputs based on multiple replicates.
 #'   [md_check()] to assess convergence across replicates.
-#'   
+#' 
 #' @export
 md_plot_preview <- function(obj,
                             n_resamples = NULL,
@@ -2088,15 +2165,15 @@ md_plot_preview <- function(obj,
     out <- run_meta_resamples(obj,
                               set_target = obj$set_target,
                               subpop = obj$grouped,
-                              randomize = resampled, 
+                              randomize = resampled,
                               max_draws = n_resamples,
                               trace = TRUE,
                               .automate_seq = TRUE,
                               .seed = .seed)
   } else {
-    out <- run_meta(obj, 
+    out <- run_meta(obj,
                     set_target = obj$set_target,
-                    subpop = obj$grouped, 
+                    subpop = obj$grouped,
                     iter_step = iter_step,
                     trace = TRUE,
                     .seed = .seed)
@@ -2105,7 +2182,7 @@ md_plot_preview <- function(obj,
   out <- out %>%
     dplyr::mutate(
       dplyr::across(
-        "type", ~factor(., levels = c("hr", "ctsd")))) %>% 
+        "type", ~factor(., levels = c("hr", "ctsd")))) %>%
     dplyr::mutate(
       overlaps = factor(
         abs(.data$error) <= error_threshold,
@@ -2115,7 +2192,7 @@ md_plot_preview <- function(obj,
   
   max_m <- max(unique(out$m))
   only_one_m <- ifelse(length(unique(out$m)) == 1, TRUE, FALSE)
-  if (only_one_m) { 
+  if (only_one_m) {
     out$m <- factor(out$m)
     warning(paste0(
       "Only ", .msg("one", "danger"),
@@ -2321,7 +2398,7 @@ md_plot_preview <- function(obj,
         ggplot2::aes(ymin = .data$error_lci,
                      ymax = .data$error_uci),
         position = if (grouped)
-          ggplot2::position_dodge(width = 0.5) else 
+          ggplot2::position_dodge(width = 0.5) else
             ggplot2::position_identity(),
         linewidth = 1.1,
         alpha = 0.55,
@@ -2329,7 +2406,7 @@ md_plot_preview <- function(obj,
       
       ggplot2::geom_point(
         position = if (grouped)
-          ggplot2::position_dodge(width = 0.5) else 
+          ggplot2::position_dodge(width = 0.5) else
             ggplot2::position_identity(),
         size = 4,
         show.legend = TRUE) +
@@ -2431,7 +2508,7 @@ md_plot_preview <- function(obj,
 
 
 #' @title Visualize study design outputs
-#'
+#' 
 #' @description
 #' Produces a publication-ready density plot showing the distribution of
 #' relative error estimates from study design simulations. The plot
@@ -2439,10 +2516,10 @@ md_plot_preview <- function(obj,
 #' following the computation of credible intervals as implemented in
 #' `bayestestR::ci()`. If groups are present, density curves for each
 #' group are overlaid for comparison, using customizable colors.
-#'
+#' 
 #' This function is typically used after running [`md_replicate()`],
 #' providing a visual diagnostic of simulation results.
-#'
+#' 
 #' @param x A `movedesign_output` object, as returned by
 #'   [`md_replicate()`]. The object must contain a
 #'   `summary` data frame with, at a minimum, the following columns:
@@ -2469,7 +2546,7 @@ md_plot_preview <- function(obj,
 #' @param show_text Logical, whether to display text annotations in
 #'   the plots. Default is `TRUE`.
 #' @param ... Reserved for internal use.
-#'
+#' 
 #' @return
 #' A `ggplot` object showing:
 #'   \itemize{
@@ -2479,10 +2556,10 @@ md_plot_preview <- function(obj,
 #'     \item Overlaid densities if multiple groups are present.
 #'     \item Percent-formatted x-axis for interpretation.
 #'   }
-#'
+#' 
 #' This object can be further customized with additional `ggplot2`
 #' layers if needed.
-#'
+#' 
 #' @details
 #' This plot helps users assess the reliability of simulation outputs
 #' by visualizing the distribution of relative errors. When multiple
@@ -2505,7 +2582,7 @@ md_plot_preview <- function(obj,
 #' [`md_check()`] for convergence diagnostics,
 #' and refer to `bayestestR::ci()` for details on credible interval
 #' computation and interpretation.
-#'
+#' 
 #' @examples
 #' if (interactive()) {
 #'   input <- md_prepare(
@@ -2520,13 +2597,13 @@ md_plot_preview <- function(obj,
 #'     set_target = "hr",
 #'     which_meta = "mean"
 #'   )
-#'
+#' 
 #'   output <- md_replicate(input, n_replicates = 20)
-#'
+#' 
 #'   # Plot with 80% credible intervals:
 #'   md_plot(output, ci = 0.80, method = "HDI")
 #' }
-#'
+#' 
 #' @export
 md_plot <- function(x,
                     stat = c("mean", "median"),
@@ -2550,7 +2627,7 @@ md_plot <- function(x,
   
   warnings_list <- character(0L)
   
-  if (!is.numeric(ci) || length(ci) != 1 || ci <= 0 || ci >= 1) 
+  if (!is.numeric(ci) || length(ci) != 1 || ci <= 0 || ci >= 1)
     stop("`ci` must be a single numeric value strictly between ",
          " 0 and 1 (e.g. `ci = 0.80` for an 80% credible interval).")
   
@@ -2604,7 +2681,7 @@ md_plot <- function(x,
     
     if ( !(inherits(input, "movedesign_output") ||
            inherits(input, "movedesign_optimized")) ||
-        !("summary" %in% names(input))) {
+         !("summary" %in% names(input))) {
       stop("Each element of `x` must be a `movedesign_output` ",
            "object produced by `md_replicate()`.")
     }
@@ -2747,7 +2824,7 @@ md_plot <- function(x,
       
       for (i in seq_len(n - 1L)) {
         for (j in (i + 1L):n) {
-          if (!is.na(sv[i]) && !is.na(sv[j]) && 
+          if (!is.na(sv[i]) && !is.na(sv[j]) &&
               abs(sv[i] - sv[j]) < x_tol) {
             text_data$x_adjust[i] <- -abs(x_nudge)
             text_data$x_adjust[j] <-  abs(x_nudge)
@@ -2859,21 +2936,21 @@ md_plot <- function(x,
         lapply(groups, function(gr) {
           lapply(types, function(tp) {
             FUN(data[data$type  == tp &
-                       data$group == gr, , 
+                       data$group == gr, ,
                      drop = FALSE], tp, gr) })
         }))
     }
     
     dens_full <- .apply_builder(
-      function(d, tp, gr) 
+      function(d, tp, gr)
         .build_density(d, tp, gr, shaded = FALSE))
     
     dens_shaded <- .apply_builder(
-      function(d, tp, gr) 
+      function(d, tp, gr)
         .build_density(d, tp, gr, shaded = TRUE))
     
     text_data <- .apply_builder(
-      function(d, tp, gr) 
+      function(d, tp, gr)
         .build_text(d, tp, gr, global_x_range))
     text_data <- .resolve_label_positions(text_data)
     
@@ -2927,10 +3004,10 @@ md_plot <- function(x,
     p <- ggplot2::ggplot(data) +
       
       # Zero reference:
-      { if (overlaps_zero) 
+      { if (overlaps_zero)
         ggplot2::geom_vline(
-        xintercept = 0,
-        linetype = "solid", linewidth = 0.7)
+          xintercept = 0,
+          linetype = "solid", linewidth = 0.7)
       } +
       
       # Replicates as ticks:
@@ -2971,7 +3048,7 @@ md_plot <- function(x,
         color = .data$group),
       linetype = "dotted",
       linewidth = 0.5)
-  
+    
     # Density outline:
     for (i_glow in seq_along(glow_widths)) {
       p <- p + ggplot2::geom_line(
@@ -3055,7 +3132,7 @@ md_plot <- function(x,
       "\n",
       "  The requested credible interval could not be computed.\n",
       "  This can occur if `ci` is too high or `n_replicates` too low.\n",
-      "  ", crayon::yellow$bold("Reduce `ci`"), 
+      "  ", crayon::yellow$bold("Reduce `ci`"),
       " or ", crayon::yellow$bold("increase `n_replicates`"),
       " for more reliable results.\n",
       call. = FALSE)
@@ -3097,552 +3174,1262 @@ md_plot <- function(x,
 }
 
 
-#' @title Assess output convergence in simulation outputs
-#'
+#' @title Study design diagnostics across replicates
+#' 
 #' @description
-#' Evaluates whether the cumulative mean of a tracked error metric in
-#' simulation outputs has stabilized, indicating convergence. This
-#' function helps determine if repeated simulations or resampling have
-#' produced stable estimates, which is critical for reliable inference
-#' in animal movement projects.
-#'
-#' Use this function after running `md_run()` or
-#' `md_replicate()` to check the reliability of outputs
-#' before further interpretation or reporting.
-#'
-#' @param obj A `movedesign` or related object returned by
-#'   [md_run()] or [md_replicate()].
-#' @param m Numeric (optional). If provided, restricts the convergence
-#'   check to results for a specific population sample size (`m`).
-#'   Defaults to `NULL`, which checks up to the maximum population
-#'   sample size.
-#' @param tol Numeric. The tolerance threshold for absolute change in
-#'   the cumulative mean to declare convergence. Defaults to
-#'   `0.05`.
-#' @param n_converge Integer. Number of consecutive steps within
-#'   tolerance required to confirm convergence.
-#' @param plot Logical. If `TRUE` (default), generates a plot of
-#'   stepwise changes in the cumulative mean, highlighting when
-#'   convergence is achieved.
-#' @param pal Character vector of color(s) of the plot, such as
-#'   `c("#007d80", "#A12C3B")`) (default).
+#' Evaluates whether a replicated design puts a single study's
+#' relative error inside `error_threshold`, and whether enough
+#' replicates were run for that assessment to hold. Returns
+#' diagnostics and draws the coverage panel, with precision and
+#' replicate panels available on request.
 #' 
-#' @return An object of class `"movedesign_check"` with the
-#'   following elements:
-#' \describe{
-#'   \item{`has_converged`}{
-#'     Logical scalar indicating whether convergence was achieved.}
-#'   \item{`recent_deltas`}{
-#'     Numeric vector of absolute changes in cumulative mean
-#'     over the last `n_converge` steps.}
-#'   \item{`max_delta`}{
-#'     Maximum absolute change among the last steps.}
-#'   \item{`tolerance`}{
-#'     Numeric, the input tolerance `tol`.}
-#'   \item{`n_converge`}{
-#'     Integer, the input `n_converge`.}
-#'   \item{variable}{
-#'     Character. Name of the variable checked.}
-#'   \item{recent_cummean}{Numeric vector.
-#'     The last cumulative means checked.}
-#' }
-#'
 #' @details
-#' The cumulative mean of error is calculated, and the absolute changes
-#' over the last `n_converge` steps are inspected. If all are
-#' below the specified tolerance, convergence is declared.
-#'
-#' If `plot = TRUE`, a plot is shown of absolute stepwise change
-#' in the cumulative mean, with a shaded region indicating the
-#' convergence threshold, aiding visual assessment.
-#'
-#' @seealso
-#'   [md_run()],
-#'   [md_replicate()]
-#'
-#' @examples
-#' if(interactive()) {
-#'  
-#'   output <- md_replicate(input, n_replicates = 20)
-#'   md_check(output, tol = 0.05, n_converge = 10)
-#'  
+#' **The criterion.** One requirement decides whether a design is
+#' sufficient: a study run once should land within
+#' `error_threshold` 95% of the time. The range tested is a
+#' prediction interval for one further replicate,
+#' `mean +/- t * SD * sqrt(1 + 1/n)`, so it describes where a new
+#' study lands rather than how well the replicates already run
+#' pinned down their mean.
+#' 
+#' **The two terms, and the lever each one names.** The range
+#' reaches `|mean| + half-width` from the truth, so coverage
+#' decomposes into an offset and a half-width. These are not
+#' separate requirements, they are the two ways the requirement
+#' can fail, and each points at a different adjustment:
+#' 
+#' * **Offset (the mean error).** Systematic, and tags do not
+#'   remove it. It follows from the sampling schedule: increasing
+#'   `dur` may improve home range estimation, whereas decreasing
+#'   `dti` may improve speed estimation.
+#' * **Half-width (the spread across replicates).** Variability
+#'   between repeated studies. Increasing the number of tags may
+#'   reduce it, down to the floor set by variation between
+#'   individuals.
+#' 
+#' A design can be accurate and still miss half the time, and can
+#' be precise and miss constantly, which is why neither term is
+#' checked on its own.
+#' 
+#' **The stability gate.** The range is wider at `n` replicates
+#' than it will be once the mean and the SD stop being estimates,
+#' so a verdict read off it could flip as replicates accumulate.
+#' The gate compares the range at `n` replicates against the
+#' range it converges to, `mean +/- 1.96 * SD`, and asks whether
+#' both fall on the same side of `error_threshold`. Agreement
+#' means the replicate count is not what decided the verdict.
+#' Disagreement returns no verdict about the design, and `n_band`
+#' reports the count at which the two agree. Both ends are the
+#' same quantity, so the gate charges once for estimating the
+#' mean and the SD; the prediction interval already carries that
+#' cost.
+#' 
+#' **Diagnostic verdicts.** A verdict is assigned to each target
+#' and, for grouped designs, to each group:
+#' 
+#' \describe{
+#'   \item{`sufficient`}{The predicted range for a new study sits
+#'     inside `error_threshold`, and the gate confirms it.}
+#'   \item{`inaccurate`}{Coverage fails and the mean error sits
+#'     outside the threshold on its own. The sampling schedule may
+#'     need to be adjusted.}
+#'   \item{`imprecise`}{Coverage fails and the spread is too wide
+#'     to fit inside the threshold however it is centred.
+#'     Increasing the number of tags may help.}
+#'   \item{`uncovered`}{Coverage fails with neither term failing
+#'     on its own: the offset and the half-width together reach
+#'     past the threshold. Either lever applies.}
+#'   \item{`unstable`}{The gate is not passed, so the replicates
+#'     in hand cannot settle the verdict either way. Additional
+#'     replicates may resolve it, and `n_band` reports how many.}
+#'   \item{`borderline`}{Coverage holds, and the interval for the
+#'     mean error overlaps the threshold.}
+#'   \item{`imprecise_borderline`}{Coverage holds, and the
+#'     interval for the spread width overlaps `precision_width`.}
+#'   \item{`unknown`}{Fewer than five replicates are available,
+#'     so the diagnostics cannot be evaluated.}
 #' }
 #' 
+#' Remedies divide cleanly: `unstable`, `borderline` and
+#' `imprecise_borderline` describe this simulation and are
+#' answered with more replicates. Every other failing verdict
+#' describes the design and is answered with tags or sampling
+#' schedule.
+#' 
+#' **Verdict reliability.** Returned as `n_needed` and
+#' `is_settled`, and drawn in the "Replicates needed" panel. A
+#' property of the simulation, not of the design: the accuracy
+#' verdict is settled when a new run with the same number of
+#' replicates would reach the same conclusion at least 95% of the
+#' time. This probability increases with the difference between
+#' the mean error and the threshold, so a mean error close to the
+#' threshold may not settle at any replicate count.
+#' 
+#' **Required tags.** Reported as "Tags projected" by
+#' `summary(verbose = TRUE)`, drawn in the "Precision" panel, and
+#' returned as `m_needed`. Where simulations span several tag
+#' counts, the rate at which spread falls with tag count is fitted
+#' from the results rather than assumed to be `1 / sqrt(m)`, which
+#' is optimistic when some variance does not pool away. No count is
+#' projected while the mean error is unmet, since tags reduce
+#' spread but not bias.
+#' 
+#' **Terminology.** Replicates are repeated draws of a population,
+#' whereas resamples are draws taken within a single population.
+#' 
+#' @param obj A `movedesign` object returned by [md_run()] or
+#'   [md_replicate()].
+#' @param m Number of tags (individuals) to evaluate. Defaults to
+#'   the largest available sample size, or to the largest sample
+#'   size shared across groups.
+#' @param error_threshold Numeric. Maximum allowed absolute relative
+#'   error. The predicted range for a new study is tested against
+#'   it. Defaults to `0.05` (5%).
+#' @param precision_width Numeric. Maximum allowed width of the
+#'   spread across replicates. Reported alongside the verdict and
+#'   drawn in the precision panel; it does not decide sufficiency.
+#'   Defaults to `2 * error_threshold`.
+#' @param spread Method used to estimate the spread across
+#'   replicates. `"sd"` builds the range as
+#'   `mean +/- t * SD * sqrt(1 + 1/n)` and assumes a symmetric
+#'   distribution. `"quantile"` uses empirical quantiles and makes
+#'   fewer distributional assumptions, but estimates of the tails
+#'   may be unstable when replicate counts are small. If omitted,
+#'   the method is selected according to the replicate count, with
+#'   a switching threshold chosen to reduce the likelihood of
+#'   using different methods in repeated runs of the same design.
+#' @param plot_what Character. Panels to draw: `"coverage"`
+#'   (default), `"all"`, `"precision"`, or `"replicates"`. The
+#'   coverage panel carries the verdict, the gate and the
+#'   replicates themselves, so it is the default on its own. With
+#'   `"all"`, the replicate panel is drawn only where the verdict
+#'   is unsettled or settled without margin; naming it overrides
+#'   that rule.
+#' @param plot Logical. If `TRUE` (default), draw the diagnostic
+#'   figure.
+#' @param pal Character vector of length two specifying the colors
+#'   used to indicate whether a criterion is met or unmet,
+#'   respectively.
+#' 
+#' @return
+#' An object of class `movedesign_check`. The `summary()` method
+#' reports the diagnostic verdicts and the options for moving
+#' forward, while `summary(x, verbose = TRUE)` additionally reports
+#' the test, why no verdict is available where that applies, and
+#' the numbers behind it. The main components are:
+#' 
+#' \describe{
+#'   \item{`diagnostics_table`}{A data frame with one row per target
+#'     and group, containing the verdict, the predicted range and
+#'     its two terms, the gate (`is_stable`, `reach_lo`,
+#'     `reach_hi`, `n_band`), `n_needed`, and `m_needed`.}
+#'   \item{`width_by_m`}{Estimated spread at each evaluated tag
+#'     sample size.}
+#'   \item{`mc_curve`}{The running mean and the estimated probability
+#'     that the accuracy verdict has settled.}
+#'   \item{`plot`}{The diagnostic figure.}
+#' }
+#' 
+#' @examples
+#' if (interactive()) {
+#' 
+#' data(buffalo)
+#' 
+#' input <- md_prepare(
+#'   species = "African buffalo",
+#'   data = buffalo,
+#'   n_individuals = 10,
+#'   dur = list(value = 1, unit = "year"),
+#'   dti = list(value = 1, unit = "day"),
+#'   set_target = "hr",
+#'   which_meta = "mean")
+#' 
+#' output <- md_replicate(input, n_replicates = 20)
+#' 
+#' out_check <- md_check(output)
+#' summary(out_check, verbose = TRUE)
+#' 
+#' # Stricter error threshold, one panel:
+#' md_check(output, error_threshold = 0.02,
+#'          plot_what = "precision")
+#' 
+#' }
+#' 
+#' @seealso
+#' [md_replicate()] to generate the replicates,
+#' [md_optimize()] to search for optimal sampling parameters.
+#' 
+#' @importFrom dplyr %>%
 #' @export
 md_check <- function(obj,
                      m = NULL,
-                     tol = 0.05,
-                     n_converge = 9,
+                     error_threshold = NULL,
+                     precision_width = NULL,
+                     spread = c("sd", "quantile"),
                      plot = TRUE,
+                     plot_what = c("coverage", "all",
+                                   "precision", "replicates"),
                      pal = c("#007d80", "#A12C3B")) {
+  
+  plot_what <- match.arg(plot_what)
+  auto_spread <- missing(spread)
+  if (!auto_spread) spread <- match.arg(spread)
   
   if (!inherits(obj, "movedesign") ||
       !("summary" %in% names(obj))) {
     stop(paste(
-      "Input does not appear to be a 'movedesign_output' object.",
+      "Input does not appear to be a 'movedesign' object.",
       "\nPlease provide the output of md_run()."))
   }
   
   if (!is.null(m) && !obj$verbose) {
-    stop(paste("`md_replicate()` must be run with",
-               "`verbose = TRUE` to use the `m` argument."))
+    stop(paste(
+      "`md_replicate()` must be run with",
+      "`verbose = TRUE` to use the `m` argument."))
   }
+  
+  if (is.null(error_threshold)) {
+    error_threshold <- obj$error_threshold %||% 0.05
+  }
+  
+  if (is.null(precision_width)) {
+    precision_width <- 2 * error_threshold
+  }
+  
+  .is_scalar <- function(z) {
+    is.numeric(z) && length(z) == 1L && is.finite(z)
+  }
+  
+  n_min <- 5
+  settle_target <- 0.95
+  conf <- 0.95
   
   stopifnot(
-    is.numeric(tol) && tol > 0 && tol < 1,
-    is.numeric(n_converge) && n_converge >= 0)
+    .is_scalar(error_threshold) &&
+      error_threshold > 0 &&
+      error_threshold < 1,
+    .is_scalar(precision_width) &&
+      precision_width > 0 &&
+      precision_width < 2)
+  
+  alpha <- 1 - conf
   
   if (!is.character(pal) || length(pal) != 2L) {
-    stop("`pal` must be a length-2 character vector.",
-         call. = FALSE)
-  }
-  
-  set_caption <- NULL
-  if (n_converge <= 5 || obj$data$n_replicates <= 5) {
-    issues <- c()
-    if (n_converge < 5) issues <- c(issues, "steps")
-    if (obj$data$n_replicates <= 5) 
-      issues <- c(issues, "replicates")
-    
-    set_caption <- paste(
-      "Warning: Using a small number of",
-      paste(issues, collapse = " and "),
-      "may give unreliable convergence diagnostics.")
+    stop("`pal` must be a length-2 character vector.", call. = FALSE)
   }
   
   variable <- "error"
-  data <- obj$summary
+  all_data <- obj$summary
   set_target <- obj$data$set_target
-  error_threshold <- obj$error_threshold
-  has_groups <- ("group" %in% names(data)) &&
-    any(c("A", "B") %in% unique(as.character(data$group)))
   
-  n_replicates <- obj$data$n_replicates
-  .streak <- ceiling(n_converge * 0.6)
+  has_groups <- "group" %in% names(all_data) &&
+    any(c("A", "B") %in% unique(as.character(all_data$group)))
   
   if (has_groups) {
-    data <- data[data$group != "All", ]
-  } else {
-    data <- data[data$group == "All", ]
+    all_data <- all_data[all_data$group != "All", , drop = FALSE]
+  } else if ("group" %in% names(all_data)) {
+    all_data <- all_data[all_data$group == "All", , drop = FALSE]
   }
+  
+  data <- all_data
   
   if (!is.null(m)) {
+    
     if (m %!in% unique(data$m)) {
-      stop(paste0("Population sample size '", m, 
-                  "' not found in data. Valid values: ", 
-                  paste(sort(unique(data$m)), collapse = ", ")))
+      stop(paste0(
+        "Number of tags '", m,
+        "' not found in data. Valid values: ",
+        paste(sort(unique(data$m)), collapse = ", ")))
     }
-    data <- dplyr::filter(data, m == !!m)
+    
+    data <- dplyr::filter(data, .data$m == !!m)
+    
+  } else if (has_groups) {
+    
+    m_common <- Reduce(
+      intersect,
+      split(data$m, as.character(data$group)))
+    
+    if (!length(m_common)) {
+      stop(paste(
+        "No population sample size is shared across groups;",
+        "pass `m` explicitly."), call. = FALSE)
+    }
+    
+    data <- dplyr::filter(data, .data$m == max(m_common))
+    
   } else {
-    data <- subset(data, m == max(m))
+    data <- dplyr::filter(data, .data$m == max(.data$m))
   }
   
-  stopifnot(is.data.frame(data), nrow(data) > 0)
-  stopifnot(variable %in% names(data))
+  stopifnot(
+    is.data.frame(data),
+    nrow(data) > 0,
+    variable %in% names(data))
   
-  # Rolling SD:
+  if (!"group" %in% names(data)) data$group <- "All"
+  if (!"group" %in% names(all_data)) all_data$group <- "All"
   
-  .roll_sd <- function(x, n) {
-    sd_vec <- rep(NA_real_, length(x))
-    if(length(x) >= n) {
-      for(i in n:length(x)) {
-        sd_vec[i] <- stats::sd(x[(i - n + 1):i])
-      }
-    }
-    return(sd_vec)
+  m_at <- suppressWarnings(max(data$m, na.rm = TRUE))
+  if (!is.finite(m_at)) m_at <- NA_real_
+  
+  if (auto_spread) {
+    n_per_target <- min(table(
+      interaction(data$type, data$group, drop = TRUE)))
+    spread <- if (n_per_target >= 50L) "quantile" else "sd"
   }
   
-  # Maps internal type codes to strings:
-  .label_type <- function(type_vec, group_vec, has_groups) {
-    type_str <- dplyr::case_when(
-      type_vec == "hr" ~ "mean home range",
-      type_vec == "ctsd" ~ "mean speed",
-      TRUE ~ as.character(type_vec))
-    if (has_groups) {
-      return(paste0(type_str, " / group ", group_vec))
-    } else {
-      return(type_str)
-    }
-  }
+  n_practical <- 200L
   
-  # Compute convergence diagnostics:
+  # DIAGNOSTICS
   
   diag <- data %>%
-    dplyr::arrange(.data$type, .data$group, .data$replicate) %>%
     dplyr::group_by(.data$type, .data$group) %>%
-    dplyr::mutate(
-      cummean = cumsum(.data[[variable]]) / dplyr::row_number()) %>%
-    dplyr::mutate(
-      delta_cummean = abs(.data$cummean - 
-                            dplyr::last(.data$cummean))) %>%
-    dplyr::summarise(
-      n_steps = length(.data$cummean),
-      has_enough_reps = .data$n_steps >= n_converge,
-      deltas = list(.data$delta_cummean),
-      recent_cummean = list(tail(.data$delta_cummean, n_converge)),
-      recent_deltas = if (.data$has_enough_reps)
-        list(tail(.data$delta_cummean, n_converge)) else list(NA),
-      # Arithmetic stability:
-      # consecutive cummean deltas all within internal tolerance
-      is_stable = if (.data$has_enough_reps)
-        all(abs(unlist(.data$recent_deltas)) < tol) else FALSE,
-      # Threshold criterion:
-      # final value AND streak sub-window all within error threshold
-      is_within_threshold = .data$has_enough_reps & {
-        w <- unlist(.data$recent_cummean)
-        ok <- abs(tail(w, 1)) <= error_threshold
-        streak_n <- ceiling(n_converge * 0.6)
-        streak_ok <- all(abs(tail(w, streak_n)) <= error_threshold)
-        ok & streak_ok
-      },
-      idx_stable_start = .find_stable(
-        .data$delta_cummean, tol, n_converge),
-      .groups = "drop") %>%
-    dplyr::mutate(
-      has_converged = .data$n_steps >= 5 &
-        .data$is_stable &
-        .data$is_within_threshold) %>%
+    dplyr::group_modify(
+      ~ .md_diagnostics(
+        x = .x[[variable]],
+        error_threshold = error_threshold,
+        precision_width = precision_width,
+        conf = conf,
+        n_min = n_min,
+        spread = spread,
+        m = m_at)) %>%
+    dplyr::ungroup() %>%
     dplyr::arrange(dplyr::desc(.data$type))
   
-  min_valid <- diag %>%
-    dplyr::summarise(min_n = min(.data$n_steps), .groups = "drop") %>%
-    dplyr::pull(.data$min_n)
+  diag$verdict <- vapply(
+    seq_len(nrow(diag)),
+    function(j) .md_verdict(diag[j, ]),
+    character(1))
   
-  if (min_valid < n_converge) {
-    stop(sprintf(
-      "Not enough replicates (n = %d) to check %d steps.",
-      min_valid, n_converge), call. = FALSE)
+  min_valid <- min(diag$n_reps)
+  is_provisional <- min_valid < n_min
+  
+  if (min_valid < n_min) {
+    warning(sprintf(
+      paste("Only %d replicates available, %d needed for the",
+            "diagnostics to be computed.",
+            "\n  The spread and the required replicate count",
+            "are poorly estimated."),
+      min_valid, n_min), call. = FALSE)
   }
   
-  # Prepare data for plotting:
+  m_min <- 5L
   
-  dt_plot <- data %>%
-    dplyr::arrange(.data$type, .data$group, .data$replicate) %>%
-    dplyr::group_by(.data$type, .data$group) %>%
-    dplyr::mutate(
-      index = dplyr::row_number(),
-      cummean = cumsum(.data[[variable]]) / .data$index,
-      delta_cummean = abs(
-        .data$cummean - dplyr::last(.data$cummean))) %>%
-    dplyr::left_join(
-      diag %>%
-        dplyr::select(
-          "type", "group", "has_converged", "idx_stable_start"),
-      by = c("type", "group")) %>%
-    dplyr::group_by(.data$type, .data$group) %>%
-    dplyr::mutate(
-      max_index = max(.data$index),
-      color_state = dplyr::case_when(
-        .data$index < .data$max_index - n_converge + 1 ~ "early",
-        .data$has_converged & .data$index >=
-          .data$idx_stable_start ~ "converged",
-        TRUE ~ "diverged")) %>%
-    dplyr::ungroup() %>%
-    dplyr::select(-"max_index")
-  
-  dt_plot$type_f <- factor(dt_plot$type, levels = c("hr", "ctsd"))
-  
-  dt_rect <- suppressWarnings(
-    dt_plot %>%
-      dplyr::group_by(.data$type, .data$group) %>%
-      dplyr::filter(!is.na(.data$idx_stable_start)) %>%
-      dplyr::summarise(
-        xmin = .data$idx_stable_start[1],
-        xmax = max(.data$index, na.rm = TRUE),
-        .groups = "drop"))
-  if (nrow(dt_rect > 1))
-    dt_rect$type_f <- factor(
-      dt_rect$type[[1]], levels = c("hr", "ctsd"))
-  
-  all_labels <- .label_type(
-    diag$type, diag$group, has_groups)
-  failed_labels <- .label_type(
-    diag$type[!diag$has_converged],
-    diag$group[!diag$has_converged],
-    has_groups)
-  converged_labels <- setdiff(all_labels, failed_labels)
-  
-  .format_str <- function(x, indent) {
-    paste(x, collapse = paste0("\n", strrep(" ", indent)))
+  if (isTRUE(m_at < m_min)) {
+    
+    warning(sprintf(
+      paste("Only %s tag%s evaluated%s, %d needed before the",
+            "spread across replicates is well estimated.",
+            "\n  The verdict and any projected tag count are",
+            "provisional, and more replicates will not",
+            "improve them."),
+      m_at, ifelse(m_at == 1, "", "s"),
+      ifelse(has_groups, " per group", ""),
+      m_min), call. = FALSE)
+    
+    is_provisional <- TRUE
   }
   
-  set_subtitle <- paste0(
-    if (length(converged_labels)) {
-      paste0("Converged: ",
-             paste(converged_labels,
-                   collapse = "\n                  "))
-    } else "",
-    
-    if (length(converged_labels) && 
-        length(failed_labels)) "\n" else "",
-    
-    if (length(failed_labels)) {
-      paste0("Did not converge: ",
-             paste(failed_labels,
-                   collapse = "\n                           "))
-    } else "",
-    
-    sprintf("\n(tolerance = \u00B1 %g%%)", tol * 100)
-  )
+  if (length(unique(all_data$m)) < 2L) {
+    warning(paste(
+      "Only one population sample size was simulated, so the",
+      "rate at which the spread falls with tags cannot be",
+      "fitted.\n  Any projected tag count assumes 1 / sqrt(m),",
+      "which is optimistic."), call. = FALSE)
+  }
   
-  col_converged <- pal[1]
-  col_diverged <- pal[2]
+  diag$n_needed <- vapply(
+    seq_len(nrow(diag)),
+    function(j) .md_required_n(
+      err_mean = diag$err_mean[j],
+      err_sd = diag$err_sd[j],
+      error_threshold = error_threshold,
+      conf = settle_target,
+      alpha = alpha),
+    integer(1))
   
-  has_converged <- diag$has_converged 
-  col_tolerance <- ifelse(has_converged, pal[1], pal[2])
+  diag$is_settled <- is.finite(diag$n_needed) &
+    diag$n_reps >= diag$n_needed
   
-  .set_position <- if (has_groups) {
-    ggplot2::position_dodge(width = 0.1)
+  width_m <- .md_width_by_m(all_data, variable, spread)
+  
+  exponents <- width_m %>%
+    dplyr::group_by(.data$type, .data$group) %>%
+    dplyr::summarize(
+      exponent = .md_fit_exponent(.data$m, .data$err_width),
+      .groups = "drop")
+  
+  diag <- dplyr::left_join(
+    diag, exponents, by = c("type", "group"))
+  
+  diag$exponent_fitted <- is.finite(diag$exponent)
+  diag$exponent[!diag$exponent_fitted] <- 0.5
+  
+  diag$m_needed <- as.integer(ifelse(
+    diag$is_accurate &
+      is.finite(diag$err_width) &
+      diag$err_width > precision_width &
+      is.finite(m_at),
+    ceiling(m_at * (diag$err_width /
+                      precision_width)^(1 / diag$exponent)),
+    NA_integer_))
+  
+  is_provisional <- is_provisional || any(!diag$is_stable)
+  
+  .type_f <- function(df) {
+    df$type_f <- factor(df$type, levels = c("hr", "ctsd"))
+    return(df)
+  }
+  
+  curve <- data %>%
+    dplyr::group_by(.data$type, .data$group) %>%
+    dplyr::group_modify(
+      ~ .md_mc_curve(
+        .x[[variable]],
+        error_threshold = error_threshold,
+        conf = conf,
+        .seed = 1L)) %>%
+    dplyr::ungroup()
+  
+  has_curve <- !is.null(curve) && nrow(curve) > 0
+  
+  if (has_curve) {
+    curve <- .type_f(curve)
+    tq <- stats::qt(1 - (1 - conf) / 2,
+                    df = pmax(curve$n_reps - 1L, 1L))
+    curve$lci <- curve$err_mean - tq * curve$mc_se
+    curve$uci <- curve$err_mean + tq * curve$mc_se
+  }
+  
+  n_start <- if (has_curve) {
+    max(2L, min(5L, max(curve$n_reps) - 2L))
   } else {
-    ggplot2::position_identity()
+    2L
   }
   
-  p <- dt_plot %>%
-    ggplot2::ggplot(
-      ggplot2::aes(x = .data$replicate, 
-                   y = .data$delta_cummean,
-                   group = .data$group,
-                   shape = .data$group,
-                   linetype = .data$group)) +
-    
-    # Convergence zone:
-    ggplot2::annotate(
-      "rect",
-      xmin = -Inf, xmax = Inf,
-      ymin = -tol, ymax = tol,
-      fill = col_tolerance,
-      alpha = 0.05) +
-    
-    # Stable region:
-    # { if (nrow(dt_rect) > 0L)
-    #   ggplot2::geom_rect(
-    #     data = dt_rect,
-    #     ggplot2::aes(
-    #       xmin = .data$xmin, # - 0.08,
-    #       xmax = .data$xmax, # + 0.08,
-    #       ymin = -Inf,
-    #       ymax = Inf),
-    #     fill = col_converged, alpha = 0.06,
-    #     inherit.aes = FALSE)
-    # } +
-    
-    # Vertical entry marker:
-    { if (nrow(dt_rect) > 0L)
-      ggplot2::geom_vline(
-        data = dt_rect,
-        ggplot2::aes(xintercept = .data$xmin),
-        color = col_converged,
-        linetype = "dotted",
-        linewidth = 0.45,
-        inherit.aes = FALSE)
-    } +
-    
-    # Zero reference:
-    ggplot2::geom_hline(
-      yintercept = 0,
-      linewidth = 0.35,
-      alpha = 0.35) +
-    
-    # Tolerance bounds:
-    ggplot2::geom_hline(
-      yintercept = c(tol, -tol),
-      colour = col_tolerance,
-      linewidth = 0.55,
-      linetype = "dashed") +
-    
-    # Tolerance labels:
-    ggplot2::annotate(
-      "text",
-      x = Inf, y = tol,
-      label = sprintf("+%g%%", tol * 100),
-      color = col_tolerance,
-      hjust = 1.08, vjust = -0.5,
-      size = 3.2) +
-    ggplot2::annotate(
-      "text",
-      x = Inf, y = -tol,
-      label = sprintf("\u2212%g%%", tol * 100),
-      color = col_tolerance,
-      hjust = 1.08, vjust = 1.5,
-      size = 3.2) +
-    
-    # Facets:
-    
-    { if (length(set_target) > 1)
+  col_met <- pal[1]
+  col_unmet <- pal[2]
+  
+  band_pal <- c(within = col_met,
+                outside = col_unmet,
+                undecided = "grey55")
+  
+  dt_plot <- .type_f(data)
+  diag_plot <- .type_f(diag)
+  
+  z_known <- stats::qnorm(1 - alpha / 2)
+  
+  diag_plot$lci_known <- diag_plot$err_mean -
+    z_known * diag_plot$err_sd
+  diag_plot$uci_known <- diag_plot$err_mean +
+    z_known * diag_plot$err_sd
+  
+  not_stable <- diag_plot[!diag_plot$is_stable, , drop = FALSE]
+  
+  diag_plot$col_covers <- ifelse(
+    !diag_plot$is_stable, "undecided",
+    ifelse(diag_plot$covers, "within", "outside"))
+  
+  diag_plot$col_precision <- ifelse(
+    diag_plot$is_precise, "within",
+    ifelse(diag_plot$is_precise_borderline,
+           "undecided", "outside"))
+  
+  txt_threshold <- .md_pct(error_threshold)
+  
+  diag_plot$lab_coverage <- sprintf(
+    "%d of %d replicates within \u00b1%s",
+    diag_plot$n_within, diag_plot$n_reps,
+    txt_threshold)
+  
+  dt_points <- dt_plot %>%
+    dplyr::filter(is.finite(.data[[variable]])) %>%
+    dplyr::left_join(
+      dplyr::select(diag, "type", "group", "err_mean"),
+      by = c("type", "group")) %>%
+    dplyr::mutate(
+      band = dplyr::case_when(
+        abs(.data[[variable]]) <= error_threshold ~ "within",
+        TRUE ~ "outside"))
+  
+  if (!nrow(dt_points)) {
+    stop("No finite relative errors to plot.", call. = FALSE)
+  }
+  
+  .breaks_int <- function(z) {
+    b <- unique(round(scales::breaks_pretty()(z)))
+    return(b[b >= 1])
+  }
+  
+  .facet <- function() {
+    if (has_groups) {
+      ggplot2::facet_grid(
+        rows = ggplot2::vars(.data$type_f),
+        cols = ggplot2::vars(.data$group),
+        labeller = ggplot2::labeller(
+          type_f = c(
+            "hr" = "Home range",
+            "ctsd" = "Speed & distance")))
+    } else if (length(set_target) > 1) {
       ggplot2::facet_wrap(
         . ~ .data$type_f,
         labeller = ggplot2::labeller(
           type_f = c(
-            "hr" = "Home range estimation", 
-            "ctsd" = "Speed \u0026 distance estimation"))) } +
-    
-    ggplot2::geom_line(
-      color = "#CCCCCC",
-      position = .set_position,
-      linewidth = 0.7,
-      lineend = "round",
-      show.legend = FALSE) +
-    
-    ggplot2::geom_point(
-      ggplot2::aes(color = .data$color_state),
-      position = .set_position,
-      size = 8, alpha = 0.10) +
-    
-    ggplot2::geom_point(
-      ggplot2::aes(color = .data$color_state),
-      position = .set_position,
-      size = 5, alpha = 0.25) +
-    
-    ggplot2::geom_point(
-      ggplot2::aes(color = .data$color_state),
-      position = .set_position,
-      size = 1.8, alpha = 1) +
-    
-    ggplot2::scale_y_continuous(
-      labels = scales::percent,
-      expand = ggplot2::expansion(mult = 0.15)) +
-    ggplot2::scale_x_continuous(
-      breaks = scales::breaks_pretty(),
-      expand = ggplot2::expansion(mult = 0.10)) +
-    
-    ggplot2::scale_color_manual(
-      name = NULL,
-      values = c(
-        early = "#C8C8C8",
-        converged = col_converged,
-        diverged = col_diverged),
-      labels = c(
-        early = paste0(
-          "Burn-in (\u2264 ", n_converge, " replicates)"),
-        converged = "Converged",
-        diverged = "Not yet converged"),
-      drop = FALSE) +
-    
-    { if (has_groups)
-      ggplot2::scale_shape_manual(
-        "Groups:", values = c(16, 17), drop = FALSE)
-    } +
-    { if (has_groups)
-      ggplot2::scale_linetype_manual(
-        "Groups:", values = c("solid", "dashed"),
-        drop = FALSE)
-    } +
-    
-    # Labels:
-    ggplot2::labs(
-      title = "Convergence diagnostics",
-      subtitle = set_subtitle,
-      caption = set_caption,
-      # caption = paste0(
-      #   if (!is.null(caption))
-      #     paste0(caption, " \u2022 ") else NULL,
-      #   "\u25cf\u2009Converged ",
-      #   "\u25cf\u2009Not converged"),
-      x = "Replicate index",
-      y = "Stepwise \u0394 cumulative mean") +
-    
-    # Theme:
-    ggplot2::theme_minimal(base_size = 13) +
-    ggplot2::theme(
-      
-      # Canvas
-      plot.background = ggplot2::element_rect(
-        fill = "#FFFFFF", color = NA),
-      panel.background = ggplot2::element_rect(
-        fill = "#F7F7F5", color = NA),
-      panel.spacing = ggplot2::unit(0.8, "cm"),
-      
-      # Grid
-      panel.grid.major.y = ggplot2::element_line(
-        color = "#E8E8E8", linewidth = 0.35),
-      panel.grid.major.x = ggplot2::element_blank(),
-      panel.grid.minor = ggplot2::element_blank(),
-      
-      # Axes
-      axis.title = ggplot2::element_text(
-        size = 11),
-      axis.title.x = ggplot2::element_text(
-        face = "bold", hjust = 1),
-      axis.title.y = ggplot2::element_text(
-        face = "bold", hjust = 1),
-      axis.text = ggplot2::element_text(
-        color = "grey40", size = 9),
-      axis.ticks = ggplot2::element_line(
-        color = "grey80", linewidth = 0.3),
-      
-      # Facet strips
-      strip.text = ggplot2::element_text(
-        color = "grey20", size = 14, face = "bold",
-        margin = ggplot2::margin(b = 6)),
-      strip.background.x = ggplot2::element_rect(
-        color = NA, fill = NA),
-      strip.background.y = ggplot2::element_rect(
-        color = NA, fill = NA),
-      strip.clip = "off",
-      
-      # Title block
-      plot.title = ggplot2::element_text(
-        face = "bold", size = 16,
-        margin = ggplot2::margin(b = 4)),
-      plot.subtitle = ggplot2::element_text(
-        color = "grey45", size = 10,
-        margin = ggplot2::margin(b = 10)),
-      plot.caption = ggplot2::element_text(
-        color = "grey60", size = 9, hjust = 0.5,
-        margin = ggplot2::margin(t = 8)),
-      plot.title.position = "plot",
-      plot.caption.position = "plot",
-      
-      # Margins
-      plot.margin = ggplot2::unit(
-        c(1, 1, 1, 1), "cm"))
+            "hr" = "Home range estimation",
+            "ctsd" = "Speed & distance estimation")))
+    }
+  }
   
-  if (has_groups) {
-    p <- p +
-      ggplot2::theme(legend.position = "bottom") +
-      ggplot2::guides(color = "none", fill = "none")
+  .threshold_layers <- function() {
+    list(
+      ggplot2::annotate(
+        "rect",
+        xmin = -Inf, xmax = Inf,
+        ymin = -error_threshold, ymax = error_threshold,
+        fill = "grey70", alpha = 0.18),
+      ggplot2::geom_hline(
+        yintercept = c(-error_threshold, error_threshold),
+        color = "grey45",
+        linetype = "dashed",
+        linewidth = 0.5))
+  }
+  
+  .coverage_label <- function() {
+    ggplot2::geom_label(
+      data = diag_plot,
+      ggplot2::aes(x = -Inf, y = Inf,
+                   label = .data$lab_coverage),
+      inherit.aes = FALSE,
+      hjust = -0.04, vjust = 1.25,
+      size = 2.9, color = "grey30",
+      fill = "#FFFFFF", alpha = 0.75,
+      linewidth = 0, label.padding = ggplot2::unit(2, "pt"))
+  }
+  
+  .base_theme <- function() {
+    ggplot2::theme_minimal(base_size = 12) +
+      ggplot2::theme(
+        plot.background = ggplot2::element_rect(
+          fill = "#FFFFFF", color = NA),
+        panel.background = ggplot2::element_rect(
+          fill = "#FAFAF8", color = NA),
+        panel.spacing = ggplot2::unit(0.6, "cm"),
+        panel.grid.major = ggplot2::element_line(
+          color = "#E8E8E8", linewidth = 0.3),
+        panel.grid.minor = ggplot2::element_blank(),
+        axis.title = ggplot2::element_text(
+          color = "grey30", size = 10),
+        axis.title.x = ggplot2::element_text(
+          margin = ggplot2::margin(t = 6)),
+        axis.title.y = ggplot2::element_text(
+          margin = ggplot2::margin(r = 6)),
+        axis.text = ggplot2::element_text(
+          color = "grey40", size = 8.5),
+        axis.ticks = ggplot2::element_line(
+          color = "grey80", linewidth = 0.3),
+        strip.text = ggplot2::element_text(
+          color = "grey20", size = 11, face = "bold",
+          margin = ggplot2::margin(b = 4)),
+        strip.background = ggplot2::element_rect(
+          color = NA, fill = NA),
+        strip.clip = "off",
+        plot.title.position = "plot",
+        plot.title = ggplot2::element_text(
+          face = "bold", size = 13,
+          margin = ggplot2::margin(b = 1)),
+        plot.subtitle = ggplot2::element_text(
+          color = "grey35", size = 9,
+          margin = ggplot2::margin(b = 10)),
+        plot.margin = ggplot2::margin(4, 10, 4, 4),
+        legend.position = "none")
+  }
+  
+  .pct_axis <- function() {
+    return(ggplot2::scale_y_continuous(
+      labels = scales::label_percent(accuracy = 1)))
+  }
+  
+  ## Coverage:
+  
+  k_from <- n_start
+  n_perm_band <- 200L
+  
+  .pred_band <- function(z, k) {
+    
+    .one <- function(zz) {
+      mu <- mean(zz)
+      s <- stats::sd(zz)
+      h <- stats::qt(1 - alpha / 2, df = k - 1L) *
+        s * sqrt(1 + 1 / k)
+      return(c(mu, mu - h, mu + h))
+    }
+    
+    if (k >= length(z)) return(.one(z))
+    
+    return(rowMeans(vapply(
+      seq_len(n_perm_band),
+      function(b) .one(sample(z, k, replace = FALSE)),
+      numeric(3))))
+  }
+  
+  pred <- do.call(rbind, lapply(
+    seq_len(nrow(diag)),
+    function(i) {
+      
+      row <- diag[i, ]
+      
+      z <- dt_points[[variable]][
+        dt_points$type == row$type &
+          dt_points$group == row$group]
+      
+      n_obs <- length(z)
+      if (n_obs < 3L) return(NULL)
+      
+      k <- seq.int(min(max(k_from, 2L), n_obs - 1L), n_obs)
+      
+      set.seed(1L)
+      b <- t(vapply(k, function(kk) .pred_band(z, kk),
+                    numeric(3)))
+      
+      return(data.frame(
+        type = row$type,
+        group = row$group,
+        n_reps = k,
+        err_mean = b[, 1],
+        lci = b[, 2],
+        uci = b[, 3],
+        stringsAsFactors = FALSE))
+    }))
+  
+  has_pred <- !is.null(pred) && nrow(pred) >= 2L
+  
+  if (has_pred) {
+    pred <- .type_f(pred)
+    pred <- dplyr::left_join(
+      pred,
+      dplyr::select(diag_plot, "type", "group", "col_covers"),
+      by = c("type", "group"))
+  }
+  
+  y_rng <- range(
+    c(dt_points[[variable]],
+      if (has_pred) c(pred$lci, pred$uci),
+      -error_threshold, error_threshold),
+    na.rm = TRUE)
+  
+  if (has_pred) {
+    
+    p_acc <- ggplot2::ggplot(
+      pred,
+      ggplot2::aes(x = .data$n_reps, y = .data$err_mean)) +
+      
+      .threshold_layers() +
+      
+      ggplot2::geom_hline(
+        yintercept = 0,
+        color = "grey25",
+        linewidth = 0.35,
+        alpha = 0.6) +
+      
+      ggplot2::geom_ribbon(
+        ggplot2::aes(ymin = .data$lci, ymax = .data$uci,
+                     fill = .data$col_covers),
+        alpha = 0.22) +
+      ggplot2::geom_line(
+        ggplot2::aes(color = .data$col_covers),
+        linewidth = 0.7) +
+      
+      # { if (nrow(not_stable))
+      #   ggplot2::geom_hline(
+      #     data = not_stable,
+      #     ggplot2::aes(yintercept = .data$lci_known),
+      #     color = "grey35",
+      #     linetype = "dotted",
+      #     linewidth = 0.5,
+      #     inherit.aes = FALSE) } +
+      #
+      # { if (nrow(not_stable))
+      #   ggplot2::geom_hline(
+      #     data = not_stable,
+      #     ggplot2::aes(yintercept = .data$uci_known),
+      #     color = "grey35",
+      #     linetype = "dotted",
+      #     linewidth = 0.5,
+      #     inherit.aes = FALSE) } +
+      
+      ggplot2::geom_rug(
+        data = dt_points,
+        ggplot2::aes(y = .data[[variable]],
+                     color = .data$band),
+        inherit.aes = FALSE,
+        sides = "r",
+        linewidth = 0.5,
+        length = ggplot2::unit(0.045, "npc"),
+        show.legend = FALSE) +
+      
+      ggplot2::labs(
+        title = "Coverage",
+        subtitle = if (nrow(not_stable)) {
+          paste0("Where a new study lands; no verdict at ",
+                 max(diag$n_reps), " replicates")
+        } else {
+          paste0("Where a new study lands, against the \u00b1",
+                 txt_threshold, " threshold")
+        },
+        x = "Replicates",
+        y = "Relative error")
     
   } else {
-    p <- p + 
-      ggplot2::theme(legend.position = "none") +
-      ggplot2::guides(
-        color = "none", fill = "none", linetype = "none")
-  }
-   
-  if (plot) {
-    suppressWarnings(print(p))
+    
+    p_acc <- ggplot2::ggplot(
+      dt_points,
+      ggplot2::aes(x = .data$replicate,
+                   y = .data[[variable]])) +
+      
+      .threshold_layers() +
+      
+      ggplot2::geom_hline(
+        yintercept = 0,
+        color = "grey25",
+        linewidth = 0.35,
+        alpha = 0.6) +
+      
+      ggplot2::geom_segment(
+        ggplot2::aes(xend = .data$replicate,
+                     yend = .data$err_mean),
+        color = "grey55", linewidth = 0.4, alpha = 0.55) +
+      ggplot2::geom_point(
+        ggplot2::aes(color = .data$band), size = 1.8) +
+      
+      ggplot2::geom_hline(
+        data = diag_plot,
+        ggplot2::aes(yintercept = .data$err_mean,
+                     color = .data$col_covers),
+        linewidth = 0.7,
+        show.legend = FALSE) +
+      
+      ggplot2::labs(
+        title = "Coverage",
+        subtitle = paste0(
+          "Each replicate against the \u00b1", txt_threshold,
+          " threshold"),
+        x = "Replicate",
+        y = "Relative error")
   }
   
-  return(structure(list(
-    summary = obj$summary,
-    grouped = has_groups,
-    targets = set_target,
-    error_threshold = obj$error_threshold,
-    n_converge = n_converge,
-    tolerance = tol,
-    diagnostics_table = diag,
-    has_converged = diag$has_converged,
-    plot = p
-  ), class = "movedesign_check"))
+  p_acc <- p_acc +
+    .coverage_label() +
+    .facet() +
+    ggplot2::scale_color_manual(
+      values = band_pal, guide = "none") +
+    ggplot2::scale_fill_manual(
+      values = band_pal, guide = "none") +
+    .pct_axis() +
+    ggplot2::scale_x_continuous(
+      breaks = .breaks_int,
+      expand = ggplot2::expansion(mult = 0.08)) +
+    .base_theme()
   
+  ## Precision:
+  
+  n_proj_max <- 500L
+  n_perm_w <- 200L
+  n_boot_w <- 399L
+  
+  .width_of <- function(z) {
+    if (identical(spread, "sd")) {
+      return(2 * 1.96 * stats::sd(z))
+    }
+    q <- stats::quantile(z, c(0.025, 0.975), names = FALSE)
+    return(q[2] - q[1])
+  }
+  
+  .scale_chisq <- function(k) {
+    df <- pmax(k - 1L, 1L)
+    return(data.frame(
+      k = k,
+      f_lo = sqrt(df / stats::qchisq(1 - alpha / 2, df)),
+      f_hi = sqrt(df / stats::qchisq(alpha / 2, df))))
+  }
+  
+  .scale_boot <- function(z, k) {
+    
+    w0 <- .width_of(z)
+    if (!is.finite(w0) || w0 <= 0) return(.scale_chisq(k))
+    
+    grid <- unique(round(exp(seq(
+      log(2), log(max(k)), length.out = 24L))))
+    
+    set.seed(1L)
+    f <- t(vapply(grid, function(kk) {
+      w <- vapply(seq_len(n_boot_w), function(b) {
+        .width_of(sample(z, kk, replace = TRUE))
+      }, numeric(1))
+      stats::quantile(w / w0, c(alpha / 2, 1 - alpha / 2),
+                      names = FALSE)
+    }, numeric(2)))
+    
+    return(data.frame(
+      k = k,
+      f_lo = stats::approx(grid, f[, 1], k, rule = 2)$y,
+      f_hi = stats::approx(grid, f[, 2], k, rule = 2)$y))
+  }
+  
+  err_all <- data %>%
+    dplyr::filter(is.finite(.data[[variable]]))
+  
+  prec <- do.call(rbind, lapply(
+    seq_len(nrow(diag)),
+    function(i) {
+      
+      row <- diag[i, ]
+      
+      z <- err_all[[variable]][
+        err_all$type == row$type &
+          err_all$group == row$group]
+      
+      if (length(z) < 3L || !is.finite(row$err_width) ||
+          row$err_width <= 0) {
+        return(NULL)
+      }
+      
+      n_obs <- length(z)
+      w0 <- row$err_width
+      
+      k_try <- seq.int(2L, n_proj_max)
+      f_try <- if (identical(spread, "sd")) {
+        .scale_chisq(k_try)
+      } else {
+        .scale_boot(z, k_try)
+      }
+      
+      hit <- which(w0 * f_try$f_hi <= precision_width)
+      k_need <- if (length(hit)) k_try[hit[1]] else NA_integer_
+      
+      k_show <- n_obs
+      
+      k_lo <- min(max(k_from, 2L), max(2L, n_obs - 2L))
+      k <- seq.int(k_lo, k_show)
+      f <- f_try[match(k, f_try$k), , drop = FALSE]
+      
+      set.seed(1L)
+      w_run <- vapply(k, function(kk) {
+        if (kk >= n_obs) return(w0)
+        return(mean(vapply(seq_len(n_perm_w), function(b) {
+          .width_of(sample(z, kk, replace = FALSE))
+        }, numeric(1))))
+      }, numeric(1))
+      
+      return(data.frame(
+        type = row$type,
+        group = row$group,
+        k = k,
+        w = w_run,
+        lo = w_run * f$f_lo,
+        hi = w_run * f$f_hi,
+        observed = k <= n_obs,
+        n_obs = n_obs,
+        k_need = k_need,
+        stringsAsFactors = FALSE))
+    }))
+  
+  has_prec <- !is.null(prec) && nrow(prec) > 0
+  
+  if (has_prec) {
+    
+    prec <- .type_f(prec)
+    
+    prec <- prec %>%
+      dplyr::left_join(
+        dplyr::select(diag_plot, "type", "group",
+                      "col_precision"),
+        by = c("type", "group"))
+    
+    prec_obs <- prec[prec$observed, , drop = FALSE]
+    prec_prj <- prec[!prec$observed, , drop = FALSE]
+    
+    prec_key <- prec %>%
+      dplyr::group_by(.data$type, .data$type_f, .data$group) %>%
+      dplyr::summarize(
+        n_obs = .data$n_obs[1],
+        k_need = .data$k_need[1],
+        w_at_n = .data$w[match(.data$n_obs[1], .data$k)],
+        .groups = "drop")
+    
+    y_prec <- c(0, max(c(prec$hi, precision_width),
+                       na.rm = TRUE) * 1.08)
+    
+    p_prec <- ggplot2::ggplot(
+      prec,
+      ggplot2::aes(x = .data$k)) +
+      
+      ggplot2::annotate(
+        "rect",
+        xmin = -Inf, xmax = Inf,
+        ymin = 0, ymax = precision_width,
+        fill = "grey70", alpha = 0.18) +
+      
+      ggplot2::geom_hline(
+        yintercept = precision_width,
+        color = "grey25",
+        linetype = "dashed",
+        linewidth = 0.4) +
+      
+      ggplot2::geom_ribbon(
+        data = prec_obs,
+        ggplot2::aes(ymin = .data$lo, ymax = .data$hi,
+                     fill = .data$col_precision),
+        alpha = 0.22) +
+      
+      { if (nrow(prec_prj))
+        ggplot2::geom_ribbon(
+          data = prec_prj,
+          ggplot2::aes(ymin = .data$lo, ymax = .data$hi),
+          fill = "grey60", alpha = 0.14) } +
+      
+      ggplot2::geom_line(
+        data = prec_obs,
+        ggplot2::aes(y = .data$w,
+                     color = .data$col_precision),
+        linewidth = 0.7) +
+      
+      { if (nrow(prec_prj))
+        ggplot2::geom_line(
+          data = prec_prj,
+          ggplot2::aes(y = .data$w),
+          color = "grey45",
+          linetype = "dotted",
+          linewidth = 0.6) } +
+      
+      ggplot2::geom_point(
+        data = prec_key,
+        ggplot2::aes(x = .data$n_obs, y = .data$w_at_n),
+        color = "grey25", size = 1.9,
+        inherit.aes = FALSE) +
+      
+      ggplot2::annotate(
+        "text",
+        x = -Inf, y = precision_width,
+        label = paste0("allowed ", .md_pct(precision_width),
+                       " (\u00b1", .md_pct(precision_width / 2),
+                       ")"),
+        hjust = -0.08, vjust = -0.6,
+        size = 2.8, color = "grey40") +
+      
+      .facet() +
+      
+      ggplot2::scale_color_manual(
+        values = band_pal, guide = "none") +
+      ggplot2::scale_fill_manual(
+        values = band_pal, guide = "none") +
+      .pct_axis() +
+      ggplot2::scale_x_continuous(
+        breaks = .breaks_int,
+        expand = ggplot2::expansion(mult = 0.08)) +
+      
+      ggplot2::labs(
+        title = "Precision",
+        
+        subtitle = paste0(
+          "Spread across replicates; no wider than ",
+          .md_pct(precision_width), " (\u00b1",
+          .md_pct(precision_width / 2), ")"),
+        x = "Replicates",
+        y = "Spread width") +
+      
+      .base_theme()
+    
+  } else {
+    
+    p_prec <- ggplot2::ggplot() +
+      ggplot2::annotate(
+        "text", x = 0, y = 0,
+        label = "Too few replicates to estimate the spread.",
+        size = 3.2, color = "grey40") +
+      ggplot2::labs(title = "Precision") +
+      ggplot2::theme_void()
+  }
+  
+  ## Replicates needed:
+  
+  prob <- do.call(rbind, lapply(
+    seq_len(nrow(diag)),
+    function(i) {
+      
+      row <- diag[i, ]
+      
+      if (!is.finite(row$err_sd) || row$err_sd <= 0) {
+        return(NULL)
+      }
+      
+      gap <- abs(abs(row$err_mean) - error_threshold)
+      if (!is.finite(gap) || gap <= 0) return(NULL)
+      
+      n_target <- if (isTRUE(row$n_needed <= n_practical)) {
+        row$n_needed
+      } else {
+        NA_integer_
+      }
+      
+      n_hi <- max(row$n_reps, n_target, 10L, na.rm = TRUE)
+      n_hi <- as.integer(ceiling(n_hi * 1.15))
+      
+      k <- seq.int(2L, n_hi)
+      ncp <- gap / (row$err_sd / sqrt(k))
+      crit <- stats::qt(1 - alpha / 2, df = k - 1L)
+      
+      dt_proj <- data.frame(
+        n_reps = k,
+        p_settled = 1 - stats::pt(
+          crit, df = k - 1L, ncp = ncp),
+        stringsAsFactors = FALSE)
+      
+      p_at <- if (row$n_reps >= 2L) {
+        1 - stats::pt(
+          stats::qt(1 - alpha / 2, df = row$n_reps - 1L),
+          df = row$n_reps - 1L,
+          ncp = gap / (row$err_sd / sqrt(row$n_reps)))
+      } else {
+        NA_real_
+      }
+      
+      out <- dt_proj
+      out$band <- ifelse(
+        out$p_settled >= settle_target, "within", "outside")
+      out$type <- row$type
+      out$group <- row$group
+      out$n_needed <- row$n_needed
+      out$n_reps_at <- row$n_reps
+      out$p_at <- p_at
+      out$is_settled <- row$is_settled
+      
+      return(out)
+    }))
+  
+  p_rep <- NULL
+  
+  if (!is.null(prob) && nrow(prob)) {
+    
+    prob <- .type_f(prob)
+    
+    .bridge <- function(df) {
+      
+      df <- df[order(df$n_reps), , drop = FALSE]
+      if (nrow(df) < 2L) return(df)
+      
+      chg <- which(df$band[-1] != df$band[-nrow(df)])
+      if (!length(chg)) return(df)
+      
+      extra <- df[chg + 1L, , drop = FALSE]
+      extra$band <- df$band[chg]
+      
+      return(rbind(df, extra))
+    }
+    
+    prob <- do.call(rbind, lapply(
+      split(prob,
+            interaction(prob$type, prob$group, drop = TRUE)),
+      .bridge))
+    
+    marks <- prob %>%
+      dplyr::distinct(
+        .data$type, .data$group, .data$type_f,
+        .data$n_needed, .data$n_reps_at, .data$p_at,
+        .data$is_settled)
+    
+    marks$col_settled <- ifelse(
+      marks$is_settled, "within", "outside")
+    
+    vline_need <- marks[
+      is.finite(marks$n_needed) &
+        marks$n_needed <= n_practical, , drop = FALSE]
+    
+    over_need <- marks[
+      is.finite(marks$n_needed) &
+        marks$n_needed > n_practical, , drop = FALSE]
+    
+    p_rep <- ggplot2::ggplot(
+      prob,
+      ggplot2::aes(x = .data$n_reps,
+                   y = .data$p_settled,
+                   color = .data$band,
+                   group = interaction(.data$type, .data$group,
+                                       .data$band))) +
+      
+      ggplot2::geom_hline(
+        yintercept = settle_target,
+        color = "grey45",
+        linetype = "dashed",
+        linewidth = 0.5) +
+      
+      { if (nrow(vline_need))
+        ggplot2::geom_vline(
+          data = vline_need,
+          ggplot2::aes(xintercept = .data$n_needed),
+          color = "grey45",
+          linetype = "dashed",
+          linewidth = 0.5,
+          inherit.aes = FALSE) } +
+      
+      { if (nrow(vline_need))
+        ggplot2::geom_text(
+          data = vline_need,
+          ggplot2::aes(x = .data$n_needed, y = 0.08,
+                       label = paste(.data$n_needed, "needed")),
+          inherit.aes = FALSE,
+          hjust = -0.12, size = 2.8, color = "grey40") } +
+      
+      { if (nrow(over_need))
+        ggplot2::geom_text(
+          data = over_need,
+          ggplot2::aes(x = Inf, y = 0.5,
+                       label = paste("not settled within",
+                                     n_practical, "replicates")),
+          inherit.aes = FALSE,
+          hjust = 1.08, size = 2.8, color = "grey40") } +
+      
+      ggplot2::geom_line(linewidth = 0.7) +
+      
+      ggplot2::geom_point(
+        data = marks[is.finite(marks$p_at), , drop = FALSE],
+        ggplot2::aes(x = .data$n_reps_at, y = .data$p_at,
+                     color = .data$col_settled),
+        inherit.aes = FALSE,
+        size = 2.4,
+        show.legend = FALSE) +
+      
+      .facet() +
+      
+      ggplot2::scale_color_manual(
+        values = band_pal, guide = "none") +
+      ggplot2::scale_y_continuous(
+        labels = scales::label_percent(accuracy = 1),
+        breaks = seq(0, 1, by = 0.25),
+        limits = c(0, 1),
+        expand = ggplot2::expansion(mult = c(0, 0.12))) +
+      ggplot2::scale_x_continuous(
+        breaks = .breaks_int,
+        expand = ggplot2::expansion(mult = 0.06)) +
+      
+      ggplot2::annotate(
+        "text",
+        x = Inf, y = settle_target,
+        label = paste(.md_pct(settle_target), "target"),
+        hjust = 1.1, vjust = 1.5,
+        size = 2.8, color = "grey40") +
+      
+      ggplot2::labs(
+        title = "Replicates needed",
+        subtitle = paste0(
+          "Against a ", .md_pct(settle_target), " target"),
+        x = "Replicates in a repeat run",
+        y = "Chance of a conclusive verdict") +
+      
+      .base_theme()
+  }
+  
+  x_rep <- range(
+    c(if (has_pred) pred$n_reps else dt_points$replicate,
+      if (has_prec) prec$k),
+    na.rm = TRUE)
+  
+  x_pad <- max(0.04 * diff(x_rep), 0.5)
+  x_lim <- x_rep + c(-1, 1) * x_pad
+  
+  p_acc <- p_acc +
+    ggplot2::coord_cartesian(
+      xlim = x_lim,
+      ylim = y_rng + c(-1, 1) * 0.08 * diff(y_rng))
+  
+  if (has_prec) {
+    p_prec <- p_prec +
+      ggplot2::coord_cartesian(xlim = x_lim, ylim = y_prec)
+  }
+  
+  ## Assembly:
+  
+  panels <- list()
+  
+  if (plot_what %in% c("coverage", "all")) {
+    panels <- c(panels, list(p_acc))
+  }
+  if (plot_what %in% c("all", "precision")) {
+    panels <- c(panels, list(p_prec))
+  }
+  
+  show_rep <- any(
+    !diag$is_settled |
+      (is.finite(diag$n_needed) &
+         diag$n_reps < 2L * diag$n_needed))
+  
+  if (!is.null(p_rep) &&
+      (identical(plot_what, "replicates") ||
+       (identical(plot_what, "all") && show_rep))) {
+    panels <- c(panels, list(p_rep))
+  }
+  if (!length(panels)) panels <- list(p_acc)
+  
+  set_subtitle <- if (is.finite(m_at)) {
+    sprintf(
+      "Evaluated for: %s tag%s%s",
+      format(m_at, big.mark = ","),
+      ifelse(m_at == 1, "", "s"),
+      ifelse(has_groups, " per group", ""))
+  } else {
+    NULL
+  }
+  
+  p <- patchwork::wrap_plots(panels, nrow = 1, widths = 1) +
+    patchwork::plot_annotation(
+      title = "Study design diagnostics",
+      subtitle = set_subtitle,
+      theme = ggplot2::theme(
+        plot.title = ggplot2::element_text(
+          face = "bold", size = 16),
+        plot.subtitle = ggplot2::element_text(
+          color = "grey45", size = 10)))
+  
+  if (plot) suppressWarnings(print(p))
+  
+  return(
+    structure(
+      list(
+        summary = obj$summary,
+        grouped = has_groups,
+        targets = set_target,
+        m = m_at,
+        error_threshold = error_threshold,
+        precision_width = precision_width,
+        conf = conf,
+        settle_target = settle_target,
+        alpha = alpha,
+        n_min = n_min,
+        spread = spread,
+        provisional = is_provisional,
+        diagnostics_table = diag,
+        width_by_m = width_m,
+        mc_curve = if (has_curve) curve else NULL,
+        plot = p),
+      class = "movedesign_check"))
 }
 
 
 #' @title Interactively configure movement design setup
-#'
+#' 
 #' @description
 #' Guides the user to assign each argument required for a movement design
 #' workflow, including species label and key simulation settings. Users
 #' may choose to set a specific population sample size (number of animals
 #' tagged/to be tagged) or optimize the population sample size considering
 #' a specific analytical target.
-#'
+#' 
 #' @details
 #' The argument `data` is **required** and must be supplied directly (as
 #' a list of telemetry objects, obtained from `ctmm::as.telemetry()`).
 #' The argument `models` is optional, and if omitted, models will be
 #' fitted automatically.
-#'
+#' 
 #' @param data A named list of simulated movement datasets, each a
 #'   `telemetry` object compatible with `ctmm` `R` package. Each object
 #'   must contain valid metadata and timestamped locations.
@@ -3655,13 +4442,13 @@ md_check <- function(obj,
 #' An object of class `movedesign_input` (and `movedesign`). This is
 #' a structured S3 list containing all validated inputs, model fits,
 #' and derived parameters for the study design workflow.
-#'
+#' 
 #' @examples
 #' if(interactive()) {
 #'   data(buffalo)
 #'   md_params <- md_configure(data = buffalo)
 #' }
-#'
+#' 
 #' @seealso [`md_prepare()`]
 #' 
 #' @importFrom ctmm %#%
@@ -3700,7 +4487,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
       cat("\n")
       
       input <- readline(.msg("  Enter value: ", "main"))
-      input <- if (input == "" && !is.null(default)) 
+      input <- if (input == "" && !is.null(default))
         default else input
       
       result <- tryCatch(
@@ -3711,7 +4498,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
       if (isTRUE(result)) return(input)
       
       # Show specific error message if returned
-      cat(.msg(paste0("\n  ", if (is.character(result)) 
+      cat(.msg(paste0("\n  ", if (is.character(result))
         result else "Invalid input. Try again."), "danger"))
     }
   }
@@ -3730,7 +4517,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
       value <- readline(.msg("  Select option number: ", "main"))
       if (value %in% as.character(seq_along(choices)))
         return(as.integer(value))
-      cat(.msg("\n  Invalid input. Please enter a valid number.\n", 
+      cat(.msg("\n  Invalid input. Please enter a valid number.\n",
                "danger"))
     }
   }
@@ -3749,7 +4536,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
     models <- fitting_models(data, parallel = FALSE)
     cat("Models fitted successfully!\n")
   } else {
-    if (!all(sapply(models, function(m) 
+    if (!all(sapply(models, function(m)
       inherits(m, c("ctmm")))))
       stop("Models must be from ctmm.fit() or ctmm.select().")
   }
@@ -3794,7 +4581,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
     "Which analytical target:",
     c(paste0("Mean estimate of ",
              .msg("sampled population", "success")),
-      paste0("Compare estimates of ", .msg("two", "success"), 
+      paste0("Compare estimates of ", .msg("two", "success"),
              " sampled groups")))
   
   if (which_meta == 1) which_meta <- "mean"
@@ -3807,7 +4594,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
       "Enter population sample size (number of individuals):",
       NULL, function(x) {
         val <- suppressWarnings(as.integer(x))
-        if (is.na(val) || val <= 0) 
+        if (is.na(val) || val <= 0)
           return("Must be a positive integer.")
         if (!is.null(groups) && val %% 2 != 0)
           return("Must be even when 'groups' is defined.")
@@ -3818,7 +4605,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
       "Enter maximum population sample size (number of individuals):",
       NULL, function(x) {
         val <- suppressWarnings(as.integer(x))
-        if (is.na(val) || val <= 0) 
+        if (is.na(val) || val <= 0)
           return("Must be a positive integer.")
         if (!is.null(groups) && val %% 2 != 0)
           return("Must be even when 'groups' is defined.")
@@ -3842,9 +4629,17 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
       "Groups object:", NULL,
       function(x) x == "" || exists(x, .GlobalEnv),
       "(named list of groups in environment)")
-    groups <- if (groups_var != "") 
-      get(groups_var, .GlobalEnv) else NULL
-    grouped <- TRUE    
+    groups <- if (groups_var != "") {
+      get(groups_var, .GlobalEnv)
+    } else {
+      NULL
+    }
+    
+    if (!is.null(groups)) {
+      groups <- .md_check_groups(groups, names(data))$groups
+    }
+    
+    grouped <- TRUE
   }
   
   # Sampling duration:
@@ -3857,7 +4652,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
       function(x) !is.null(normalize_unit(x)),
       "(day[s], hour[s], week[s], year[s]):")
     dur_value <- as.numeric(.ask_input(
-      "Sampling duration value:", NULL, function(x) 
+      "Sampling duration value:", NULL, function(x)
         suppressWarnings(!is.na(as.numeric(x))),
       paste0("(e.g. '10' for 10 ", dur_unit, ")")))
     
@@ -3918,31 +4713,29 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
   
   if (!is.null(groups)) {
     
-    groups[[1]] <- groups
-    groups[[2]] <- list(A = c(), B = c())
-    names(groups) <- NULL
+    groups <- list(groups, list(A = c(), B = c()))
     
     fitA <- models[groups[[1]][["A"]]]
     fitB <- models[groups[[1]][["B"]]]
     
     meanfitA <- tryCatch(
-      mean(fitA) %>% 
-        suppressMessages() %>% 
-        suppressWarnings() %>% 
+      mean(fitA) %>%
+        suppressMessages() %>%
+        suppressWarnings() %>%
         quiet(),
       error = function(e) e)
     
     meanfitB <- tryCatch(
-      mean(fitB) %>% 
-        suppressMessages() %>% 
-        suppressWarnings() %>% 
+      mean(fitB) %>%
+        suppressMessages() %>%
+        suppressWarnings() %>%
         quiet(),
       error = function(e) e)
     
     if (inherits(meanfitA, "error") ||
         inherits(meanfitB, "error")) {
       stop(paste0(
-        "Extraction ", .msg("failed", "danger"), 
+        "Extraction ", .msg("failed", "danger"),
         " for one or both groups."))
       
     } else {
@@ -3994,27 +4787,27 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
         obj = fit[[x]],
         name = "sigma", meta = TRUE)[[1]])
     }))
-    names(sigma) <- c("All", "A", "B") 
+    names(sigma) <- c("All", "A", "B")
     
     tau_p <- c(tau_p, lapply(1:2, function(x) {
       suppressWarnings(extract_pars(
-        obj = fit[[x]], 
+        obj = fit[[x]],
         name = "position", meta = TRUE)[[1]])
     }))
-    names(tau_p) <- c("All", "A", "B") 
+    names(tau_p) <- c("All", "A", "B")
     
     tau_v <- c(tau_v, lapply(1:2, function(x) {
       suppressWarnings(extract_pars(
-        obj = fit[[x]], 
+        obj = fit[[x]],
         name = "velocity", meta = TRUE)[[1]])
     }))
-    names(tau_v) <- c("All", "A", "B") 
+    names(tau_v) <- c("All", "A", "B")
     
-    mu <- list(array(0, dim = 2, 
+    mu <- list(array(0, dim = 2,
                      dimnames = list(c("x", "y"))),
-               array(0, dim = 2, 
+               array(0, dim = 2,
                      dimnames = list(c("x", "y"))),
-               array(0, dim = 2, 
+               array(0, dim = 2,
                      dimnames = list(c("x", "y"))))
     names(mu) <- c("All", "A", "B")
     
@@ -4048,7 +4841,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
 
 
 #' @title Plot meta-analyses outputs
-#'
+#' 
 #' @description
 #' Computes summary statistics and generates a ggplot object visualizing
 #' relative error across population sample sizes for one or more
@@ -4128,7 +4921,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
                      "ctsd" = "Speed \u0026 distance estimation")
   
   only_one_m <- ifelse(length(unique(out$m)) == 1, TRUE, FALSE)
-  if (only_one_m) out$m <- factor(out$m)
+  # if (only_one_m) out$m <- factor(out$m)
   
   m_resampled <- out_mean$m[out_mean$n > 1L]
   
@@ -4331,7 +5124,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
 
 
 #' @title Prepare optimization setup
-#'
+#' 
 #' @keywords internal
 #' @noRd
 .md_optimize_setup <- function(obj,
@@ -4345,9 +5138,8 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
                                ...) {
   
   dots <- list(...)
-  .tol <- dots[[".tol"]] %||% 0.01
   .seeds <- dots[[".seeds"]] %||% NULL
-  .n_converge <- dots[[".n_converge"]] %||% 9
+  .n_min <- dots[[".n_min"]] %||% 5
   .console_alert <- dots[[".console_alert"]] %||% TRUE
   
   tmp_N_area <- suppressWarnings(
@@ -4358,14 +5150,14 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
   if ("hr" %in% obj$set_target && tmp_N_area < 30) {
     warning(paste0(
       "Effective sample size (for area) ",
-      "in the original dataset is low (N = ", 
+      "in the original dataset is low (N = ",
       round(tmp_N_area, 1), "). Evaluate outputs with caution."))
   }
   
   if ("ctsd" %in% obj$set_target && tmp_N_speed < 30) {
     warning(paste0(
       "Effective sample size (for speed) ",
-      "in the original dataset is low (N = ", 
+      "in the original dataset is low (N = ",
       round(tmp_N_speed, 1), "). Evaluate outputs with caution."))
   }
   
@@ -4395,7 +5187,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
   }
   
   N1 <- .get_ess(error_threshold)
-                    
+  
   thresholdList <- list(
     "0.01" = c(350, 5000), "0.05" = c(200, 2000),
     "0.10" = c(80, 1000), "0.25" = c(30, 500),
@@ -4410,7 +5202,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
     if (total_years > 5) {
       
       cat('', msg_warning("!"),
-          paste0("Error threshold is set to ", 
+          paste0("Error threshold is set to ",
                  msg_warning(error_threshold_label), ","), "\n",
           ' ', paste0(
             "Meeting it may require very long tracking durations."))
@@ -4447,8 +5239,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
               error_threshold = error_threshold,
               N1 = N1,
               N2 = N2,
-              .tol = .tol,
-              .n_converge = .n_converge,
+              .n_min = .n_min,
               .console_alert = .console_alert,
               .seeds = .seeds,
               ncores = ncores,
@@ -4458,8 +5249,9 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
               trace = trace))
 }
 
+
 #' @title Execute optimization
-#'
+#' 
 #' @keywords internal
 #' @noRd
 .md_optimize_execute <- function(prep, trace) {
@@ -4508,7 +5300,14 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
         
         dur <- 8 %#% "days"
         r <- 3 * ((1 / (1 - error_threshold) - 1)^(1 / 1.1))
+        r <- min(r, 1)
+        
         dti <- r * tauv
+        step <- c(5, 15, 300, 1800, 86400)[
+          findInterval(dti, c(0, 60, 300, 3600, 86400))]
+        if (is.finite(dti) && dti >= step) {
+          dti <- step * floor(dti / step)
+        }
         
         repeat {
           n_obs <- floor(dur / dti)
@@ -4522,9 +5321,6 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
         ctsd_dti <- fix_unit(dti, "seconds", convert = TRUE)
       }
     }
-    
-    has_hr <- "hr" %in% set_target
-    has_ctsd <- "ctsd" %in% set_target
     
     if (all(c("hr", "ctsd") %in% set_target)) {
       obj$dur <- hr_dur
@@ -4569,8 +5365,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
   N1 <- prep$N1
   N2 <- prep$N2
   
-  .tol <- prep$.tol
-  .n_converge <- prep$.n_converge
+  .n_min <- prep$.n_min
   .console_alert <- prep$.console_alert
   
   .seeds <- prep$.seeds
@@ -4602,6 +5397,8 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
   .max_m <- m_init <- obj$n_individuals
   if (.max_m <= 8) .iter_step <- 2 else .iter_step <- 4
   
+  m_min <- 5
+  
   if (obj$add_ind_var) {
     taup <- tau_p[[1]][3, "value"] %#% tau_p[[1]][3, "unit"]
   } else {
@@ -4614,12 +5411,28 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
                          .automate_seq = TRUE,
                          grouped = obj$grouped)
   
-  if (length(m_seq) == 0) 
+  if (length(m_seq) == 0)
     stop("Error generating sequence of sample sizes.")
+  
+  # Sample sizes the search would refuse to stop at are not worth
+  # running: each costs a full set of replicates, and for a speed
+  # target a single fractal fit at m = 2 leaves one usable
+  # individual, which no meta-analysis can take. Filtered before
+  # `seeds_split` below, which divides by `length(m_seq)`.
+  
+  if (any(m_seq >= m_min)) {
+    m_seq <- m_seq[m_seq >= m_min]
+  } else {
+    warning(sprintf(
+      paste("Every candidate sample size is below %d tags,",
+            "where the spread across replicates cannot be",
+            "estimated.\n  Increase `n_individuals`."),
+      m_min), call. = FALSE)
+  }
   
   if (!is.null(.seeds)) {
     seeds_split <- split(
-      .seeds, ceiling(seq_along(.seeds) / 
+      .seeds, ceiling(seq_along(.seeds) /
                         (length(.seeds) / length(m_seq))))
   }
   
@@ -4627,24 +5440,24 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
     replicate(length(set_target), rep(1, 10), simplify = FALSE),
     set_target)
   
-  if (set_target == "hr") 
+  if (set_target == "hr")
     tmp_N_area <- suppressWarnings(
       extract_dof(obj$meanfitList, "area"))[[1]]
-  if (set_target == "ctsd") 
+  if (set_target == "ctsd")
     tmp_N_speed <- suppressWarnings(
       extract_dof(obj$meanfitList, "speed"))[[1]]
   
   if ("hr" %in% set_target && tmp_N_area < 30) {
     warning(paste0(
       "Effective sample size (for area) ",
-      "in the original dataset is low (N = ", 
+      "in the original dataset is low (N = ",
       round(tmp_N_area, 1), "). Evaluate outputs with caution."))
   }
   
   if ("ctsd" %in% set_target && tmp_N_speed < 30) {
     warning(paste0(
       "Effective sample size (for speed) ",
-      "in the original dataset is low (N = ", 
+      "in the original dataset is low (N = ",
       round(tmp_N_speed, 1), "). Evaluate outputs with caution."))
   }
   
@@ -4657,9 +5470,10 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
   if ("hr" %in% set_target) {
     
     optimal_dur <- round(taup * N1_adj)
-    obj_updated <- .configure_sampling(obj = obj,
-                                       optimal_dur = optimal_dur,
-                                       optimal_dti = optimal_dti)
+    
+    obj_updated <- .configure_sampling(
+      obj = obj,
+      optimal_dur = optimal_dur)
     
   } # end of hr
   
@@ -4696,19 +5510,17 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
     "  ", msg_seq_txt, suffix,
     " (total of ", crayon::yellow(length(m_seq)), " sets)\n"))
   
-  n_stable <- 3L
-
   broke <- FALSE
-  n_stable_count <- 0
   outList <- vector("list", length(m_seq))
   summaryList <- vector("list", length(m_seq))
   
   history <- data.frame(
-    m = rep(NA_real_, length(m_seq)),
-    err = rep(NA_real_, length(m_seq)),
-    error_ok = rep(NA, length(m_seq)),
+    m = rep(NA, length(m_seq)),
+    err = rep(NA, length(m_seq)),
+    is_accurate = rep(NA, length(m_seq)),
     all_error_ok = rep(NA, length(m_seq)),
-    is_stable = rep(NA, length(m_seq)),
+    is_precise = rep(NA, length(m_seq)),
+    is_settled = rep(NA, length(m_seq)),
     has_converged = rep(NA, length(m_seq)),
     lci_within = rep(NA, length(m_seq)),
     uci_within = rep(NA, length(m_seq)),
@@ -4729,16 +5541,16 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
     if (!has_groups) {
       message(paste(
         crayon::cyan("\u2015\u2015\u2015"),
-        "Current sampled population:", 
+        "Current sampled population:",
         if (!is.null(groups))
-          crayon::cyan(m_current * 2) else crayon::cyan(m_current), 
+          crayon::cyan(m_current * 2) else crayon::cyan(m_current),
         "individual(s)"))
     } else {
       message(paste(
         crayon::cyan("\u2015\u2015\u2015"),
-        "Current sampled population:", 
+        "Current sampled population:",
         if (!is.null(groups))
-          crayon::cyan(m_current * 2) else crayon::cyan(m_current), 
+          crayon::cyan(m_current * 2) else crayon::cyan(m_current),
         "individual(s) per group"))
     }
     
@@ -4748,7 +5560,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
     sysname <- Sys.info()[["sysname"]]
     if (sysname != "Windows" && parallel) {
       tmpList <- parallel::mclapply(
-        seq_len(n_replicates), function(r) 
+        seq_len(n_replicates), function(r)
           .worker(r, m, obj, seeds, trace = TRUE), mc.cores = ncores)
     } else if (sysname == "Windows" && parallel) {
       cl <- parallel::makeCluster(ncores)
@@ -4799,12 +5611,19 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
       class(outList[[i]]) <- "movedesign_processed"
     }
     
+    # A set that cannot produce a meta-analysis returns NULL or
+    # throws, and the NULL used to travel several functions
+    # before failing on a `distinct()` far from the cause.
+    # Caught here, the empty-set check below names it instead.
+    
     metaList <- lapply(tmpList, function(x) {
-      run_meta_resamples(x,
-                         set_target = obj$set_target,
-                         subpop = obj$grouped,
-                         .m = m_seq[[i]],
-                         .only_max_m = TRUE)
+      tryCatch(
+        run_meta_resamples(x,
+                           set_target = obj$set_target,
+                           subpop = obj$grouped,
+                           .m = m_seq[[i]],
+                           .only_max_m = TRUE),
+        error = function(e) NULL)
     })
     
     if (length(metaList) > 0) {
@@ -4815,6 +5634,17 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
     }
     
     summaryList[[i]] <- summary
+    
+    if (!nrow(summary)) {
+      stop(sprintf(
+        paste("No usable estimates at %s tag%s.",
+              "\n  The movement model was fractal for enough",
+              "individuals that fewer than two remained.",
+              "\n  Increase `n_individuals`, or revisit the",
+              "sampling interval."),
+        m_current, ifelse(m_current == 1, "", "s")),
+        call. = FALSE)
+    }
     
     if (has_groups) {
       data <- summary[summary$group != "All", ]
@@ -4839,48 +5669,78 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
     
     # Compute convergence diagnostics:
     
+    .n_per_target <- min(table(
+      interaction(data$type, data$group, drop = TRUE)))
+    .spread <- if (.n_per_target >= 50L) "quantile" else "sd"
+    
+    .precision_width <- 2 * error_threshold
+    
     diag <- data %>%
-      dplyr::arrange(.data$type, .data$group, .data$replicate) %>%
       dplyr::group_by(.data$type, .data$group) %>%
-      dplyr::mutate(
-        cummean = cumsum(.data[["error"]]) / dplyr::row_number()) %>%
-      dplyr::mutate(
-        delta_cummean = abs(.data$cummean - 
-                              dplyr::last(.data$cummean))) %>%
-      dplyr::summarise(
-        n_steps = length(.data$cummean),
-        has_enough_reps = .data$n_steps >= .n_converge,
-        deltas = list(.data$delta_cummean),
-        recent_cummean = list(tail(.data$delta_cummean, .n_converge)),
-        recent_deltas = if (.data$has_enough_reps)
-          list(tail(.data$delta_cummean, .n_converge)) else list(NA),
-        # Arithmetic stability:
-        # consecutive cummean deltas all within internal .tolerance
-        is_stable = if (.data$has_enough_reps)
-          all(abs(unlist(.data$recent_deltas)) < .tol) else FALSE,
-        # Threshold criterion:
-        # final value AND streak sub-window all within error threshold
-        is_within_threshold = .data$has_enough_reps & {
-          w <- unlist(.data$recent_cummean)
-          ok <- abs(tail(w, 1)) <= error_threshold
-          streak_n <- ceiling(.n_converge * 0.6)
-          streak_ok <- all(abs(tail(w, streak_n)) <= error_threshold)
-          ok & streak_ok
-        },
-        idx_stable_start = .find_stable(
-          .data$delta_cummean, .tol, .n_converge),
-        .groups = "drop") %>%
-      dplyr::mutate(
-        has_converged = .data$n_steps >= 5 &
-          .data$is_stable &
-          .data$is_within_threshold) %>%
+      dplyr::group_modify(
+        ~ .md_diagnostics(
+          x = .x$error,
+          error_threshold = error_threshold,
+          precision_width = .precision_width,
+          n_min = .n_min,
+          spread = .spread,
+          m = m_current)) %>%
+      dplyr::ungroup() %>%
       dplyr::arrange(dplyr::desc(.data$type))
+    
+    diag$verdict <- vapply(
+      seq_len(nrow(diag)),
+      function(j) .md_verdict(diag[j, ]),
+      character(1))
+    
+    diag$n_needed <- vapply(
+      seq_len(nrow(diag)),
+      function(j) .md_required_n(
+        err_mean = diag$err_mean[j],
+        err_sd = diag$err_sd[j],
+        error_threshold = error_threshold,
+        conf = 0.95),
+      integer(1))
+    
+    diag$is_settled <- is.finite(diag$n_needed) &
+      diag$n_reps >= diag$n_needed
+    
+    hist_width <- do.call(rbind, lapply(seq_len(i), function(k) {
+      s <- summaryList[[k]]
+      s <- if (has_groups) {
+        s[s$group != "All", ]
+      } else {
+        s[s$group == "All", ]
+      }
+      .md_width_by_m(s, "error", .spread)
+    }))
+    
+    exponents <- hist_width %>%
+      dplyr::group_by(.data$type, .data$group) %>%
+      dplyr::summarize(
+        exponent = .md_fit_exponent(.data$m, .data$err_width),
+        .groups = "drop")
+    
+    diag <- dplyr::left_join(
+      diag, exponents, by = c("type", "group"))
+    
+    diag$exponent_fitted <- is.finite(diag$exponent)
+    diag$exponent[!diag$exponent_fitted] <- 0.5
+    
+    diag$m_needed <- as.integer(ifelse(
+      is.finite(diag$err_width) &
+        diag$err_width > .precision_width &
+        is.finite(m_current),
+      ceiling(m_current *
+                (diag$err_width /
+                   .precision_width)^(1 / diag$exponent)),
+      NA_integer_))
     
     # Break conditions:
     
     err_values <- lapply(err_prev, tail, n = 3)
     err_values <- unlist(err_values)
-
+    
     tmp <- .md_plot_meta(summary,
                          error_threshold = error_threshold,
                          set_target = set_target,
@@ -4925,7 +5785,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
       dplyr::filter(.data$type == set_target) %>%
       # dplyr::filter(.data$group == "All") %>%
       .summarize_error(error_threshold = error_threshold) %>%
-      dplyr::slice_max(.data$m) %>%
+      dplyr::slice_max(.data$m, n = 1, with_ties = FALSE) %>%
       dplyr::pull(.data$error)
     
     error_ok <- max(abs(error)) <= error_threshold
@@ -4934,10 +5794,12 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
     
     history$m[i] <- m_current
     history$err[i] <- error[which.max(abs(error))]
-    history$error_ok[i] <- error_ok
+    history$is_accurate[i] <- error_ok
     history$all_error_ok[i] <- all_error_ok
-    history$is_stable[i] <- all(diag$is_stable)
-    history$has_converged[i] <- all(diag$has_converged)
+    history$is_precise[i] <- all(diag$is_precise)
+    history$is_settled[i] <- all(diag$is_settled)
+    
+    history$has_converged[i] <- all(diag$verdict == "sufficient")
     
     if (obj$which_meta == "mean") {
       
@@ -4959,18 +5821,18 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
       history$uci_within[i] <- dt_ci$uci_within
       history$overlaps_with_zero[i] <- dt_ci$overlaps_zero
       
-      if (error_ok && all_error_ok && diag$has_converged) {
-        if (dt_ci$lci_within && dt_ci$uci_within) {
-          
-          writeLines(c(paste0(
-            crayon::cyan("\u2015\u2015\u2015"),
-            crayon::cyan(
-              " Convergence reached. "),
-            "Stopping loop early at m = ",
-            crayon::cyan(m_current), ".")))
-          broke <- TRUE
-          break
-        }
+      if (m_current >= m_min &&
+          all(diag$verdict == "sufficient") &&
+          dt_ci$lci_within && dt_ci$uci_within) {
+        
+        writeLines(c(paste0(
+          crayon::cyan("\u2015\u2015\u2015"),
+          crayon::cyan(
+            " Convergence reached. "),
+          "Stopping loop early at m = ",
+          crayon::cyan(m_current), ".")))
+        broke <- TRUE
+        break
       }
       
     } # end of if (which_meta == "mean")
@@ -4998,8 +5860,9 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
       history$overlaps_with_zero[i] <- all(dt_ci$overlaps_zero)
       
       cov <- Inf
-      if (all(error_ok) && all(all_error_ok) &&
-          all(diag$has_converged)) {
+      
+      if (m_current >= m_min &&
+          all(diag$verdict == "sufficient")) {
         
         input <- .get_groups(obj$fitList,
                              groups = obj$groups[[1]])
@@ -5007,7 +5870,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
         out_cov <- list()
         overlaps_with_truth <- list()
         ratios <- list()
-        ratios_ci <- list() 
+        ratios_ci <- list()
         
         for (target in set_target) {
           
@@ -5133,15 +5996,32 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
     
   } # end of [i] loop
   
-  has_converged <- TRUE
-  if (any(!diag$has_converged)) {
+  has_converged <- all(diag$verdict == "sufficient")
+  needs_reps <- .md_needs_reps(diag)
+  
+  if (!has_converged && !needs_reps) {
+    warning(paste(
+      "The design did not meet the criterion at the sample",
+      "sizes evaluated.",
+      "\n  More replicates will not change this: increase the",
+      "number of tags, or revisit the sampling schedule."),
+      call. = FALSE)
+  }
+  
+  if (needs_reps) {
     
-    has_converged <- FALSE
+    need <- suppressWarnings(max(diag$n_band, na.rm = TRUE))
+    
     warning(sprintf(
-      "Failing to converge with %s replicates. %s",
-      n_replicates, "Consider increasing 'n_replicates'."
-    ), call. = FALSE)
-    
+      paste("%s replicates cannot settle the verdict%s.",
+            "\n  No conclusion about the design is reported",
+            "until they are run."),
+      n_replicates,
+      if (is.finite(need)) {
+        paste0("; ", need, " are needed")
+      } else {
+        ""
+      }), call. = FALSE)
   }
   
   if (obj$grouped) {
@@ -5171,7 +6051,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
            paste(setdiff(names(merged$seedList),
                          target_names), collapse = ", "),
            "\nOnly in target: ",
-           paste(setdiff(target_names, 
+           paste(setdiff(target_names,
                          names(merged$seedList)), collapse = ", "))
     }
     
@@ -5203,7 +6083,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
                        length(m_seq_current)), "success"))
   
   start_meta_total <- Sys.time()
-  message("Execution started: ", 
+  message("Execution started: ",
           crayon::cyan(crayon::bold(
             format(start_meta_total, "%Y-%m-%d %H:%M:%S %Z"))))
   
@@ -5288,16 +6168,16 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
         dplyr::filter(.data$overlaps == TRUE,
                       .data$all_within_threshold == TRUE) %>%
         dplyr::group_by(.data$type, .data$group) %>%
-        dplyr::arrange(.data$m, .by_group = TRUE) %>% 
+        dplyr::arrange(.data$m, .by_group = TRUE) %>%
         dplyr::filter(.data$type == set_target) %>%
         dplyr::filter(.data$group == groups[[g]]) %>%
-        dplyr::slice_min(.data$m, n = 1) %>%
+        dplyr::slice_min(.data$m, n = 1, with_ties = FALSE) %>%
         dplyr::ungroup()
       
       broke_when <- out_plot$dt_plot_means %>%
         dplyr::filter(abs(.data$error) <= error_threshold) %>%
         dplyr::group_by(.data$type, .data$group) %>%
-        dplyr::arrange(.data$m, .by_group = TRUE) %>% 
+        dplyr::arrange(.data$m, .by_group = TRUE) %>%
         dplyr::filter(.data$type == set_target) %>%
         dplyr::filter(.data$group == groups[[g]]) %>%
         dplyr::slice_head(n = 1) %>%
@@ -5319,11 +6199,11 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
           .make_line(
             paste("Recommended sampling",
                   .color("duration", error_ok)),
-            paste0("at least ", 
+            paste0("at least ",
                    .color(paste0(round(obj$dur$value, 1),
                                  " ", obj$dur$unit), error_ok))),
           .make_line(
-            paste("Recommended sampling", 
+            paste("Recommended sampling",
                   .color("interval", error_ok)),
             paste0("no more than ",
                    .color(paste0(round(obj$dti$value, 1),
@@ -5344,7 +6224,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
               paste("Minimum",
                     .color("population", all_error_ok),
                     "sample size needed"),
-              "")) # .color(all_error_ok_m, all_error_ok)))
+              .color(all_error_ok_m, all_error_ok)))
         }
       } else if (error_ok && !all_error_ok) {
         start_text <- "Sampling"
@@ -5354,7 +6234,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
             .make_line(
               paste("Minimum",
                     .color("population", error_ok), "sample size"),
-              "")) # .color(error_ok_m, error_ok)))
+              .color(error_ok_m, error_ok)))
         }
       } else {
         start_text <- "Sampling"
@@ -5374,7 +6254,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
           report,
           c("",
             paste0("                               ",
-                   "                                ", 
+                   "                                ",
                    crayon::yellow("Group", groups[[g]])),
             paste0("     ", crayon::yellow(
               paste(rep("\u2500", 65L), collapse = "")))))
@@ -5408,7 +6288,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
             abs(.data$error) > error_threshold, na.rm = TRUE),
           .groups = "drop") %>%
         dplyr::filter(n_outside_threshold == 0) %>%
-        dplyr::slice_min(.data$m) %>%
+        dplyr::slice_min(.data$m, n = 1, with_ties = FALSE) %>%
         dplyr::pull(.data$m)
       
       if (all_error_ok) {
@@ -5447,97 +6327,89 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
                  " of ", crayon::red(n_replicates),
                  " replicates exceeded threshold"))
       }
-    }
-    
-    ci_when <- out_plot$dt_plot_means %>%
-      dplyr::filter(.data$type == set_target) %>%
-      dplyr::filter(.data$group == groups[[g]]) %>%
-      dplyr::mutate(
-        lci_within = .data$pred_lci > -error_threshold,
-        uci_within = .data$pred_uci < error_threshold,
-        overlaps_zero = .data$pred_lci <= 0 &
-          .data$pred_uci >= 0) %>%
-      dplyr::select("type", "group", "m",
-                    "error", "error_lci", "error_uci",
-                    "lci_within",
-                    "uci_within",
-                    "overlaps_zero") %>%
-      dplyr::filter(.data$lci_within == TRUE,
-                    .data$uci_within == TRUE) %>%
-      dplyr::slice_min(.data$m, n = 1)
-    
-    ci_ok <- nrow(ci_when) > 0
-    
-    if (!ci_ok) {
-      ci_when <- data.frame(
-        type = NA_real_,
-        group = groups[[g]],
-        m = NA_real_,
-        error = NA_real_,
-        error_lci = NA_real_,
-        error_uci = NA_real_,
-        lci_within = FALSE,
-        uci_within = FALSE,
-        overlaps_zero = FALSE,
-        stringsAsFactors = FALSE)
-    }
-    
-    if (ci_when$lci_within && ci_when$uci_within) {
-      # extra_words <- ifelse(error_ok, "CIs", "However, CIs")
-      report <- c(
-        report,
-        paste0("     ",
-               crayon::yellow("\u2713 "), "CIs",
-               " fall entirely ",
-               crayon::yellow("within threshold"), " (\u00B1",
-               round(error_threshold * 100, 0), "%) at m = ",
-               crayon::yellow(ci_when$m)))
       
-    } else {
-      # extra_words <- ifelse(error_ok, "However, with", "With")
-      report <- c(
-        report,
-        paste0("     ", crayon::red("\u2717 "), "With ",
-               crayon::red(m_current), " individuals, CIs",
-               " do not fall ", crayon::red("entirely"),
-               " within threshold"))
-    }
-    
-    report <- c(
-      report,
-      "",
-      .make_header("Replicate convergence", 4), "")
-    
-    if (all(diag$is_stable)) {
-      status <- crayon::yellow("\u2713 Converged")
-      status_ok <- TRUE
-    } else {
-      status_ok <- FALSE
-      if (nrow(diag) == 1 && !has_groups) {
-        status <- crayon::red(
-          "\u2718 Not yet converged")
-      } else if (has_groups) {
-        status <- crayon::red(
-          "\u2718 Not yet converged") # for all groups")
+      ci_when <- out_plot$dt_plot_means %>%
+        dplyr::filter(.data$type == set_target) %>%
+        dplyr::filter(.data$group == groups[[g]]) %>%
+        dplyr::mutate(
+          lci_within = .data$pred_lci > -error_threshold,
+          uci_within = .data$pred_uci < error_threshold,
+          overlaps_zero = .data$pred_lci <= 0 &
+            .data$pred_uci >= 0) %>%
+        dplyr::select("type", "group", "m",
+                      "error", "error_lci", "error_uci",
+                      "lci_within",
+                      "uci_within",
+                      "overlaps_zero") %>%
+        dplyr::filter(.data$lci_within == TRUE,
+                      .data$uci_within == TRUE) %>%
+        dplyr::slice_min(.data$m, n = 1, with_ties = FALSE)
+      
+      ci_ok <- nrow(ci_when) > 0
+      
+      if (!ci_ok) {
+        ci_when <- data.frame(
+          type = NA_real_,
+          group = groups[[g]],
+          m = NA_real_,
+          error = NA_real_,
+          error_lci = NA_real_,
+          error_uci = NA_real_,
+          lci_within = FALSE,
+          uci_within = FALSE,
+          overlaps_zero = FALSE,
+          stringsAsFactors = FALSE)
+      }
+      
+      if (ci_when$lci_within && ci_when$uci_within) {
+        # extra_words <- ifelse(error_ok, "CIs", "However, CIs")
+        report <- c(
+          report,
+          paste0("     ",
+                 crayon::yellow("\u2713 "), "CIs",
+                 " fall entirely ",
+                 crayon::yellow("within threshold"), " (\u00B1",
+                 round(error_threshold * 100, 0), "%) at m = ",
+                 crayon::yellow(ci_when$m)))
+        
       } else {
-        status <- crayon::red(
-          "\u2718 Not yet converged") # for all targets")
+        # extra_words <- ifelse(error_ok, "However, with", "With")
+        report <- c(
+          report,
+          paste0("     ", crayon::red("\u2717 "), "With ",
+                 crayon::red(m_current), " individuals, CIs",
+                 " do not fall ", crayon::red("entirely"),
+                 " within threshold"))
       }
     }
     
     report <- c(
       report,
-      # .make_line("Steps evaluated",
-      #            .color(.n_converge, status_ok)),
-      # .make_line("Tolerance set to", paste0(.tol * 100, "%")),
-      # .make_line("Acceptable error threshold",
-      #            paste0(round(abs(error_threshold) * 100, 1), "%")),
-      .make_line("Status", status),
-      # "",
+      "",
+      .make_header("Study design diagnostics", 4), "")
+    
+    report <- c(
+      report,
+      .make_line("Replicates evaluated",
+                 .md_reps_txt(diag, n_replicates)),
+      .make_line("Accuracy threshold",
+                 paste0("\u00b1", .md_pct(error_threshold))),
+      .make_line("Status",
+                 .md_status(diag, has_groups, color = TRUE,
+                            n_min = .n_min)),
       paste0(
         "     \u2015\u2015\u2015\u2015",
-        " See further details on convergence: ",
+        " See further details: ",
         crayon::silver("md_check(output)")))
+    
+    if (.md_needs_reps(diag)) {
+      report <- c(
+        report,
+        paste0(
+          "     \u2015\u2015\u2015\u2015",
+          " Add more replicates: ",
+          crayon::silver("md_optimize(input, n_replicates = n)")))
+    }
     
     writeLines(report)
     
@@ -5548,7 +6420,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
       dplyr::select(
         "type", "m", "replicate",
         "error", "error_lci", "error_uci",
-        "ratio_est", "ratio_lci", "error_uci",
+        "ratio_est", "ratio_lci", "ratio_uci",
         "is_grouped", "group", "subpop_detected")
   } else {
     out_summary <- summary_full %>%
@@ -5558,15 +6430,10 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
   }
   
   set_warning <- NULL
-  if (.n_converge <= 5 || n_replicates <= 5) {
-    issues <- c()
-    if (.n_converge < 5) issues <- c(issues, "steps")
-    if (n_replicates <= 5) issues <- c(issues, "replicates")
-    
+  if (n_replicates < .n_min) {
     set_warning <- paste(
-      "Warning: Using a small number of",
-      paste(issues, collapse = " and "),
-      "may give unreliable convergence diagnostics.")
+      "Warning: fewer than", .n_min, "replicates \u2014 the",
+      "spread across replicates is poorly estimated.")
   }
   
   out <- structure(
@@ -5577,13 +6444,12 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
          history = history,
          plot_data = out_plot$dt_plot,
          plot = out_plot$plot,
-         tolerance = .tol,
          error_threshold = error_threshold,
          sampling_duration = paste0(
            round(obj$dur$value, 1), " ", obj$dur$unit),
          sampling_interval = paste0(
            round(obj$dti$value, 1), " ", obj$dti$unit),
-         has_converged = all(diag$has_converged),
+         has_converged = has_converged,
          sample_size_achieved = broke,
          init_m = m_init / ifelse(has_groups, 2, 1),
          minimum_m = m_current,
@@ -5597,19 +6463,19 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
 
 
 #' @title Optimize sampling parameters and population sample size
-#'
+#' 
 #' @description
 #' Repeatedly simulates movement datasets across a range of
 #' candidate population sample sizes to identify the minimal sample size
 #' and associated sampling parameters (i.e., duration, sampling interval)
-#' needed to achieve estimates for key movement and space-use metrics 
+#' needed to achieve estimates for key movement and space-use metrics
 #' (e.g., home range area, speed) within the specified relative error
 #' threshold.
-#'
+#' 
 #' The function quantifies estimation error for each metric and sample
 #' size, evaluating which population sample size reliably meet target
 #' thresholds, and reports final recommendations.
-#'
+#' 
 #' @note
 #' Some biologgers inherently involve a trade-off between fix frequency
 #' and battery life. Shorter intervals between location fixes offer higher
@@ -5642,7 +6508,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
 #'   candidate sample size.
 #' @param error_threshold Numeric. Upper limit of the relative error
 #'   in estimation (e.g., `0.05` for 5%) deemed acceptable by the user.
-#'   The function will attempt to find sampling parameters and sample 
+#'   The function will attempt to find sampling parameters and sample
 #'   sizes that keep errors below this threshold.
 #' @param verbose Logical. If `TRUE` (default), prints a summary
 #'   of the convergence check to the console.
@@ -5675,7 +6541,7 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
 #' if(interactive()) {
 #'   obj <- md_configure(data = buffalo,
 #'                       models = models)
-#'                       
+#' 
 #'   out <- md_optimize(tmp,
 #'                      error_threshold = 0.05,
 #'                      plot = TRUE)
@@ -5702,7 +6568,7 @@ md_optimize <- function(obj,
   if (length(obj$set_target) != 1 ||
       !obj$set_target %in% c("hr", "ctsd")) {
     stop("Invalid `set_target`: expected only one of {'hr', 'ctsd'}",
-      call. = FALSE)
+         call. = FALSE)
   }
   
   .check_numeric(error_threshold, lower = 0.01, upper = 0.99)
@@ -5713,12 +6579,12 @@ md_optimize <- function(obj,
   .check_logical(trace)
   
   stopifnot(is.numeric(n_replicates) && n_replicates > 0)
-
+  
   if (n_replicates < 10)
     stop("`n_replicates` must be set to at least 10.")
   
   start_total <- Sys.time()
-  message("Execution started: ", 
+  message("Execution started: ",
           crayon::yellow(crayon::bold(
             format(start_total, "%Y-%m-%d %H:%M:%S %Z"))))
   
@@ -5740,7 +6606,7 @@ md_optimize <- function(obj,
   
   out <- .md_optimize_execute(init, trace = trace)
   
-  message("\nExecution ended: ", 
+  message("\nExecution ended: ",
           crayon::yellow(crayon::bold(
             format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z"))))
   
@@ -5760,7 +6626,7 @@ md_optimize <- function(obj,
 
 
 #' @title Plot estimation error, replicates and confidence intervals
-#'
+#' 
 #' @description
 #' This function produces two complementary visualizations of replicate
 #' performance across a range of population sample sizes \eqn{m}, up to
@@ -5768,7 +6634,7 @@ md_optimize <- function(obj,
 #' summarizes and plots relative errors regarding the estimation of a
 #' set target (*e.g.*, home range or speed estimation), and classified by
 #' whether the error falls within a user-defined acceptable threshold.
-#'
+#' 
 #' \describe{
 #'   \item{"Estimation error (for a single random replicate)"}{
 #'     Error for one randomly-selected replicate, rendered as
@@ -5784,7 +6650,7 @@ md_optimize <- function(obj,
 #'     sampling parameters and population sample size.
 #'   }
 #' }
-#'
+#' 
 #' Both panels share a common color palette (within/outside the
 #' acceptable error threshold) and, when two groups are present,
 #' a common shape scale. By default, the function plots only the
@@ -5813,22 +6679,22 @@ md_optimize <- function(obj,
 #'     foreground and individual replicates shown in lighter tones in
 #'     the background.
 #' }
-#'
+#' 
 #' @examples
 #' if(interactive()) {
-#'   
+#' 
 #'   obj <- md_replicate(...)
-#'   
+#' 
 #'   # Default: both panels
 #'   md_plot_replicates(obj)
-#'   
+#' 
 #'   # Summary panel, custom palette, 80% CI:
 #'   md_plot_replicates(
 #'     obj,
 #'     ci = 0.90,
 #'     view = "summary_only",
 #'     pal = c("#1e2a38", "#9e3419"))
-#'
+#' 
 #' }
 #' 
 #' @seealso
@@ -5851,12 +6717,12 @@ md_plot_replicates <- function(obj,
   view_opts <- c("both", "summary_only")
   if (!view %in% view_opts) {
     stop(sprintf(
-        "Invalid 'view'. Must be one of: %s",
-        paste(view_opts, collapse = ", ")), call. = FALSE)
+      "Invalid 'view'. Must be one of: %s",
+      paste(view_opts, collapse = ", ")), call. = FALSE)
   }
   
   if (!is.character(pal) || length(pal) != 2) {
-    stop("`pal` must be a character vector of exactly two colors.", 
+    stop("`pal` must be a character vector of exactly two colors.",
          call. = FALSE)
   }
   if (any(!grepl("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})$", pal))) {
@@ -5921,11 +6787,11 @@ md_plot_replicates <- function(obj,
   out_mean$facet <- "resampled"
   
   if (view == "both") {
-  out <- out %>%
-    dplyr::mutate(
-      highlight = .data$replicate %in% out_one$replicate &
-        .data$m %in% out_one$m &
-        .data$group %in% out_one$group)
+    out <- out %>%
+      dplyr::mutate(
+        highlight = .data$replicate %in% out_one$replicate &
+          .data$m %in% out_one$m &
+          .data$group %in% out_one$group)
   }
   
   if (!(max_m %% 2)) {
@@ -5980,7 +6846,7 @@ md_plot_replicates <- function(obj,
       ggplot2::aes(ymin = .data$error_lci,
                    ymax = .data$error_uci),
       position = if (has_groups)
-        ggplot2::position_dodge(width = 0.5) else 
+        ggplot2::position_dodge(width = 0.5) else
           ggplot2::position_identity(),
       linewidth = 1.1,
       alpha = 0.55,
@@ -5988,7 +6854,7 @@ md_plot_replicates <- function(obj,
     
     ggplot2::geom_point(
       position = if (has_groups)
-        ggplot2::position_dodge(width = 0.5) else 
+        ggplot2::position_dodge(width = 0.5) else
           ggplot2::position_identity(),
       size = 4,
       show.legend = TRUE) +
@@ -6006,8 +6872,8 @@ md_plot_replicates <- function(obj,
       y = "Relative error (%)",
       color = paste0("Within error threshold (\u00B1",
                      error_threshold * 100, "%)?")) +
-      # caption = sprintf(
-      #   "Narrow bars: %s confidence interval", label_ci)) +
+    # caption = sprintf(
+    #   "Narrow bars: %s confidence interval", label_ci)) +
     
     { if (length(unique(out$m)) == 2) {
       ggplot2::scale_x_continuous(
@@ -6109,7 +6975,7 @@ md_plot_replicates <- function(obj,
         position = ggplot2::position_jitterdodge(
           dodge.width = 0.8),
         color = "grey50", size = 3) } +
-        # color = "grey80",  alpha = 0.9) } +
+    # color = "grey80",  alpha = 0.9) } +
     
     # Prediction intervals:
     ggplot2::geom_linerange(
@@ -6149,12 +7015,12 @@ md_plot_replicates <- function(obj,
       color = sprintf(
         "Within error threshold (\u00B1%g%%)?",
         error_threshold * 100)) +
-      # caption = sprintf(
-      #   paste0(
-      #     "Wide bars: %s prediction interval  \u2022  ",
-      #     "Narrow bars: %s confidence interval\n",
-      #     "Based on %d resamples"),
-      #   label_ci, label_ci, max_draws)) +
+    # caption = sprintf(
+    #   paste0(
+    #     "Wide bars: %s prediction interval  \u2022  ",
+    #     "Narrow bars: %s confidence interval\n",
+    #     "Based on %d resamples"),
+    #   label_ci, label_ci, max_draws)) +
     
     { if (length(unique(out$m)) == 2) {
       ggplot2::scale_x_continuous(
@@ -6180,10 +7046,10 @@ md_plot_replicates <- function(obj,
     
     { if (view == "both") {
       ggplot2::scale_alpha_continuous(
-        range = c(0.2, 0.9)) 
+        range = c(0.2, 0.9))
     } else {
       ggplot2::scale_alpha_continuous(
-        range = c(0.3, 0.3)) 
+        range = c(0.3, 0.3))
     }} +
     
     { if (has_groups)
@@ -6229,44 +7095,44 @@ md_plot_replicates <- function(obj,
 
 
 #' @title Compare estimation error across designs (single replicate)
-#'
+#' 
 #' @description
 #' Plots estimation error of the chosen targets for two or more
 #' study designs, each represented by a single [md_run()] output.
 #' Use this function to quickly compare how design choices
 #' affect estimation performance before committing to a full
 #' replication with [md_replicate()].
-#'
+#' 
 #' Because each design is represented by a single stochastic run,
 #' results are preliminary. For robust, publication-ready
 #' comparisons, run [md_replicate()] for each design and compare
 #' with [md_compare()].
-#'
+#' 
 #' @param ... One or more `movedesign_processed` objects, each
 #'   returned by [md_run()], or a single list containing such objects.
 #'   Each element represents one study design to compare. Designs
 #'   typically differ in sampling parameters such as `dur`, `dti`,
 #'   or `n_individuals`, but any valid inputs can be compared.
-#'   
+#' 
 #' @param n_resamples A single positive integer. The number of
 #'   random combinations of individuals generated at each population
 #'   sample size per design. Each combination produces one
 #'   population-level estimate. Set to `NULL` to plot
 #'   raw estimates without resampling.
-#'   
+#' 
 #' @param error_threshold Numeric. Relative error threshold shown
 #'   as a horizontal reference line in the plot (e.g. `0.05` for 5%).
-#'   
+#' 
 #' @param pal A character vector of two colors, used for estimates
 #'   within and outside the error threshold respectively.
 #'   Defaults to `c("#007d80", "#A12C3B")`.
-#'   
+#' 
 #' @return
 #' A `ggplot` object. Displays relative error as a function of
-#' population sample size, with one panel (or two if two target) 
+#' population sample size, with one panel (or two if two target)
 #' per design. Point estimates, confidence intervals, and a horizontal
 #' reference line at `error_threshold`.
-#'
+#' 
 #' @details
 #' If `n_resamples` is not `NULL`, the function draws `n_resamples`
 #' random combinations of individuals at each population sample size
@@ -6293,7 +7159,7 @@ md_plot_replicates <- function(obj,
 #'     grouped = TRUE,
 #'     set_target = "hr",
 #'     which_meta = "mean")
-#'   
+#' 
 #'   inputB <- md_prepare(
 #'     data = buffalo,
 #'     models = models,
@@ -6305,7 +7171,7 @@ md_plot_replicates <- function(obj,
 #'     grouped = TRUE,
 #'     set_target = "hr",
 #'     which_meta = "mean")
-#'   
+#' 
 #'   outputA <- md_run(inputA)
 #'   outputB <- md_run(inputB)
 #'   md_compare_preview(list(outputA,
@@ -6317,7 +7183,7 @@ md_plot_replicates <- function(obj,
 #'   [md_plot_preview()] for a single-design equivalent.
 #'   [md_replicate()] for robust multi-replicate outputs per design.
 #'   [md_check()] to assess convergence across replicates.
-#'   
+#' 
 #' @export
 md_compare_preview <- function(...,
                                n_resamples = NULL,
@@ -6361,7 +7227,7 @@ md_compare_preview <- function(...,
   set_targets <- vapply(x, function(obj) {
     paste(sort(unique(obj$set_target)), collapse = ",")
   }, character(1))
-
+  
   if (length(unique(set_targets)) > 1) {
     stop("All input objects must have identical",
          " `set_target` values.\n ",
@@ -6381,13 +7247,13 @@ md_compare_preview <- function(...,
     
     # Run meta-analyses:
     if (resampled) {
-      out <- run_meta_resamples(obj, 
+      out <- run_meta_resamples(obj,
                                 set_target = obj$set_target,
                                 subpop = obj$grouped, randomize = TRUE,
                                 max_draws = n_resamples, trace = TRUE,
                                 .automate_seq = TRUE, .seed = .seed)
     } else {
-      out <- run_meta(obj, 
+      out <- run_meta(obj,
                       set_target = obj$set_target,
                       subpop = obj$grouped, iter_step = iter_step,
                       trace = TRUE, .seed = .seed)
@@ -6433,7 +7299,7 @@ md_compare_preview <- function(...,
     out <- processed_outs[[i]]
     
     only_one_m <- length(unique(out$m)) == 1
-    if (only_one_m) { 
+    if (only_one_m) {
       out$m <- factor(out$m)
       max_m <- unique(out$m)
     } else {
@@ -6472,7 +7338,7 @@ md_compare_preview <- function(...,
       label_ci <- sprintf("%g%%", unique(out_mean$ci) * 100)
       
       only_one_m <- ifelse(length(unique(out$m)) == 1, TRUE, FALSE)
-      if (only_one_m) { 
+      if (only_one_m) {
         out$m <- factor(out$m)
         warning(paste0(
           "Only ", .msg("one", "danger"),
@@ -6533,24 +7399,24 @@ md_compare_preview <- function(...,
         # Prediction intervals:
         { if (!all(is.na(out_mean$pred_lci)) &&
               !all(is.na(out_mean$pred_uci)))
-        ggplot2::geom_linerange(
-          ggplot2::aes(ymin = .data$pred_lci,
-                       ymax = .data$pred_uci),
-          position = ggplot2::position_dodge(width = 0.5),
-          linewidth = 3,
-          alpha = 0.18,
-          show.legend = FALSE) } +
+          ggplot2::geom_linerange(
+            ggplot2::aes(ymin = .data$pred_lci,
+                         ymax = .data$pred_uci),
+            position = ggplot2::position_dodge(width = 0.5),
+            linewidth = 3,
+            alpha = 0.18,
+            show.legend = FALSE) } +
         
         # Confidence intervals:
         { if (!all(is.na(out_mean$error_lci)) &&
               !all(is.na(out_mean$error_uci)))
           ggplot2::geom_linerange(
-          ggplot2::aes(ymin = .data$error_lci,
-                       ymax = .data$error_uci),
-          position = ggplot2::position_dodge(width = 0.5),
-          linewidth = 1.1,
-          alpha = 0.55,
-          show.legend = FALSE) } +
+            ggplot2::aes(ymin = .data$error_lci,
+                         ymax = .data$error_uci),
+            position = ggplot2::position_dodge(width = 0.5),
+            linewidth = 1.1,
+            alpha = 0.55,
+            show.legend = FALSE) } +
         
         ggplot2::geom_point(
           position = ggplot2::position_dodge(width = 0.5),
@@ -6616,7 +7482,7 @@ md_compare_preview <- function(...,
       outList[[i]] <- out
       
       only_one_m <- ifelse(length(unique(out$m)) == 1, TRUE, FALSE)
-      if (only_one_m) { 
+      if (only_one_m) {
         out$m <- factor(out$m)
         warning(paste0(
           "Only ", .msg("one", "danger"),
@@ -6666,7 +7532,7 @@ md_compare_preview <- function(...,
           ggplot2::aes(ymin = .data$error_lci,
                        ymax = .data$error_uci),
           position = if (grouped)
-            ggplot2::position_dodge(width = 0.5) else 
+            ggplot2::position_dodge(width = 0.5) else
               ggplot2::position_identity(),
           linewidth = 1.1,
           alpha = 0.55,
@@ -6674,7 +7540,7 @@ md_compare_preview <- function(...,
         
         ggplot2::geom_point(
           position = if (grouped)
-            ggplot2::position_dodge(width = 0.5) else 
+            ggplot2::position_dodge(width = 0.5) else
               ggplot2::position_identity(),
           size = 4,
           show.legend = TRUE) +
@@ -6767,7 +7633,7 @@ md_compare_preview <- function(...,
   
   plots <- lapply(
     seq_along(plots),
-    function(i) plots[[i]] + 
+    function(i) plots[[i]] +
       ggplot2::labs(title = set_titles[[i]],
                     subtitle = set_subtitles[[i]])
   )
@@ -6813,34 +7679,34 @@ md_compare_preview <- function(...,
 #'   returned by [md_replicate()]. All designs must share the same
 #'   `set_target`. Designs typically differ in sampling parameters
 #'   such as `dur`, `dti`, or `n_individuals`.
-#'   
+#' 
 #' @param stat Character. Summary statistic used to represent the
 #'   centre of the error distribution in the plot and ranking.
 #'   Must be `"mean"` (default) or `"median"`.
-#'   
+#' 
 #' @param ci Numeric. Coverage probability of the credible interval
 #'   computed over the distribution of relative error across
 #'   replicates. Must be strictly between 0 and 1. Defaults to
 #'   `0.80` (80% CI).
-#'   
+#' 
 #' @param method Character. Method used to compute the credible
 #'   interval, passed to [bayestestR::ci()]. Defaults to `"HDI"`
 #'   (Highest Density Interval), which is generally preferred for
 #'   asymmetric or skewed error distributions. See
 #'   `?bayestestR::ci` for all available options.
-#'   
+#' 
 #' @param pal A character vector of colors for the density curves,
 #'   CI shading, and centre line. Defaults to `c("#007d80", "#A12C3B")`.
-#'   
+#' 
 #' @param m (Optional) Numeric. If provided, restricts all results
 #'   and ranking to a specific *population* sample size. Defaults to
 #'   `NULL`, which uses the maximum sample size defined by
 #'   `n_individuals`.
-#'   
+#' 
 #' @param show_text Logical. Whether to display annotation text in
 #'   the plot with the mean (or median) relative errors.
 #'   Defaults to `TRUE`.
-#'   
+#' 
 #' @return An object of class `movedesign_report`.
 #' A density plot of relative error is printed as a side effect;
 #' to reproduce it later, call [md_plot()] on any of the input
@@ -6856,7 +7722,7 @@ md_compare_preview <- function(...,
 #'   distance from zero error, and rank. Lower rank
 #'   indicates better performance.
 #'   }
-#'
+#' 
 #'   \item{winners}{
 #'   Data frame identifying designs that rank first across
 #'   all groups for each target. A design is a winner when
@@ -6898,7 +7764,7 @@ md_compare_preview <- function(...,
 #' [`md_check()`] for convergence diagnostics,
 #' and refer to `bayestestR::ci()` for details on credible interval
 #' computation and interpretation.
-#'
+#' 
 #' @examples
 #' if (interactive()) {
 #' 
@@ -6914,7 +7780,7 @@ md_compare_preview <- function(...,
 #'     grouped = TRUE,
 #'     set_target = "hr",
 #'     which_meta = "mean")
-#'   
+#' 
 #'   inputB <- md_prepare(
 #'     data = buffalo,
 #'     models = models,
@@ -6926,13 +7792,13 @@ md_compare_preview <- function(...,
 #'     grouped = TRUE,
 #'     set_target = "hr",
 #'     which_meta = "mean")
-#'   
+#' 
 #'   outputA <- md_replicate(inputA, n_replicates = 20)
 #'   outputB <- md_replicate(inputB, n_replicates = 20)
-#'   
+#' 
 #'   # Plot with 80% credible intervals:
 #'   md_compare(list(outputA, outputB), ci = 0.80, method = "HDI")
-#'   
+#' 
 #' }
 #' 
 #' @family workflow_steps
@@ -6960,7 +7826,7 @@ md_compare <- function(x,
   
   invalid_elements <- which(!vapply(
     x, inherits, logical(1L), "movedesign_output"))
-
+  
   if (length(invalid_elements) > 0) {
     stop(paste("All elements of `x` must be of",
                "class 'movedesign_output'.\n ",
@@ -6972,7 +7838,7 @@ md_compare <- function(x,
     stop("`stat` must be either 'mean' or 'median'.")
   stat <- match.arg(stat)
   
-  if (!is.numeric(ci) || length(ci) != 1 || ci <= 0 || ci >= 1) 
+  if (!is.numeric(ci) || length(ci) != 1 || ci <= 0 || ci >= 1)
     stop("`ci` must be a single numeric value strictly between ",
          " 0 and 1 (e.g. `ci = 0.80` for an 80% credible interval).")
   
@@ -6984,7 +7850,7 @@ md_compare <- function(x,
                                        label  = field) {
     
     values <- vapply(x, function(y)
-        paste(y[[parent]][[field]], collapse = ","),
+      paste(y[[parent]][[field]], collapse = ","),
       character(1L))
     
     if (length(unique(values)) > 1L) {
@@ -7038,36 +7904,38 @@ md_compare <- function(x,
     stop("`out` must be a non-empty list of data.frames.")
   }
   
-  out_long <- do.call(rbind,
-                      lapply(seq_along(out), function(i) {
-    
-    tmp <- out[[i]]
-    input_i <- x[[i]]$input
-    data_i <- x[[i]]$data
-    
-    required_input <- c("n_individuals", "grouped", "set_target")
-    required_data <- c("dur", "dti")
-    
-    missing_input <- setdiff(required_input, names(input_i))
-    missing_data <- setdiff(required_data, names(data_i))
-    
-    if (length(missing_input) > 0) 
-      stop("Missing input fields in design ", i, ": ",
-           paste(missing_input, collapse = ", "))
-    if (length(missing_data) > 0) 
-      stop("Missing data fields in design ", i, ": ",
-           paste(missing_data, collapse = ", "))
-    
-    tmp$design_id <- i
-    tmp$m <- input_i$n_individuals
-    tmp$dur <- data_i$dur$value
-    tmp$dur_unit  <- data_i$dur$unit
-    tmp$dti <- data_i$dti$value
-    tmp$dti_unit  <- data_i$dti$unit
-    
-    return(tmp)
-    
-  }))
+  out_long <- do.call(
+    rbind, lapply(seq_along(out), function(i) {
+      
+      tmp <- out[[i]]
+      input_i <- x[[i]]$input
+      data_i <- x[[i]]$data
+      
+      required_input <- c(
+        "n_individuals", "grouped",
+        "set_target")
+      required_data <- c("dur", "dti")
+      
+      missing_input <- setdiff(required_input, names(input_i))
+      missing_data <- setdiff(required_data, names(data_i))
+      
+      if (length(missing_input) > 0)
+        stop("Missing input fields in design ", i, ": ",
+             paste(missing_input, collapse = ", "))
+      if (length(missing_data) > 0)
+        stop("Missing data fields in design ", i, ": ",
+             paste(missing_data, collapse = ", "))
+      
+      tmp$design_id <- i
+      tmp$m <- input_i$n_individuals
+      tmp$dur <- data_i$dur$value
+      tmp$dur_unit  <- data_i$dur$unit
+      tmp$dti <- data_i$dti$value
+      tmp$dti_unit  <- data_i$dti$unit
+      
+      return(tmp)
+      
+    }))
   
   # Compute evaluation metrics:
   
@@ -7091,8 +7959,8 @@ md_compare <- function(x,
   #   seq_len(nrow(ranking)),
   #   interaction(ranking$type, ranking$group, drop = TRUE),
   #   FUN = function(z) {
-  #     rank(ranking$abs_estimate[z] + 
-  #            ranking$dist_to_zero[z] + 
+  #     rank(ranking$abs_estimate[z] +
+  #            ranking$dist_to_zero[z] +
   #            ranking$ci_width[z],
   #          ties.method = "min")
   #   }
@@ -7102,7 +7970,7 @@ md_compare <- function(x,
     seq_len(nrow(ranking)),
     interaction(ranking$type, ranking$group, drop = TRUE),
     FUN = function(z) {
-      rank(ranking$abs_estimate[z] + 
+      rank(ranking$abs_estimate[z] +
              ranking$dist_to_zero[z],
            ties.method = "min")
     }
@@ -7149,7 +8017,7 @@ md_compare <- function(x,
   }
   
   ranking_out <- ranking[, c(
-    "type", "group", 
+    "type", "group",
     "est", "ci", "lci" ,"uci",
     "ci_width", "design_id", "m",
     "dur", "dur_unit", "dti", "dti_unit",
@@ -7175,7 +8043,7 @@ md_compare <- function(x,
 
 
 #' Read a `movedesign` session file
-#'
+#' 
 #' @description
 #' Reads a `.rds` file exported from the \pkg{movedesign}
 #' Shiny application, validates its structure, and reconstitutes
@@ -7229,7 +8097,7 @@ read_md <- function(filepath) {
   
   if (!file.exists(filepath)) {
     stop(paste0(
-      crayon::red("\u2716 "), 
+      crayon::red("\u2716 "),
       "File ", crayon::red("not found.\n"),
       "     Path: ", crayon::red(filepath), "\n",
       "     Check for typos or a missing file extension."))
@@ -7273,7 +8141,7 @@ read_md <- function(filepath) {
   )
   
   message <- c(
-    crayon::cyan("\u2713 File", 
+    crayon::cyan("\u2713 File",
                  crayon::bold(basename(filepath)),
                  "read successfully."),
     "",
@@ -7282,7 +8150,7 @@ read_md <- function(filepath) {
       crayon::cyan("returned object"), ":\n",
       "    ", crayon::cyan("design_input"),
       " -> an 'movedesign_input' object (initial parameters)\n",
-      "    ", crayon::cyan("design_processed"), 
+      "    ", crayon::cyan("design_processed"),
       " -> an 'movedesign_processed' object (single replicate)",
       if ("design_output" %in% names(out)) {
         paste0("\n    ", crayon::cyan("design_output"),
@@ -7302,4 +8170,3 @@ read_md <- function(filepath) {
                 design_processed = out$design_processed))
   }
 }
-

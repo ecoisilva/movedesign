@@ -2972,7 +2972,7 @@ mod_tab_design_server <- function(id, rv) {
         if ("hr" %in% set_target) {
           
           rv$akdeList <- out_optimize$data$akdeList
-          truthList <- get_true_hr(
+          truthList <- get_expected_area(
             data = rv$simList,
             seed = rv$seedList,
             sigma = rv$sigma,
@@ -3104,7 +3104,7 @@ mod_tab_design_server <- function(id, rv) {
           rv$sd_completed <- TRUE
           rv$ctsdList <- out_optimize$data$ctsdList
           
-          truthList <- get_true_speed(
+          truthList <- get_expected_speed(
             data = rv$simList,
             seed = rv$seedList,
             

@@ -439,27 +439,31 @@ get_true_fit <- function(rv, group = "All", seed = NULL) {
 }
 
 
-#' @title Get true home range area
+#' @title Get expected home range area
 #' 
 #' @importFrom ctmm %#%
 #' 
 #' @noRd
-get_true_hr <- function(data = NULL,
-                        seed = NULL,
-                        sigma,
-                        
-                        ind_var = TRUE,
-                        fit = NULL,
-                        
-                        grouped = FALSE,
-                        groups = NULL,
-                        
-                        summarized = FALSE,
-                        recenter = TRUE,
-                        level = 0.95) {
+get_expected_area <- function(data = NULL,
+                            seed = NULL,
+                            sigma,
+                            
+                            ind_var = TRUE,
+                            fit = NULL,
+                            
+                            grouped = FALSE,
+                            groups = NULL,
+                            
+                            summarized = FALSE,
+                            recenter = TRUE,
+                            level = 0.95) {
   
   if (!summarized && length(data) == 0)
     stop("`data` is required when `summarized = FALSE`.",
+         call. = FALSE)
+  
+  if (!summarized && ind_var && is.null(names(data)))
+    stop("`data` must be named with the seeds that generated it.",
          call. = FALSE)
   
   k <- -2 * log(1 - level)
@@ -583,9 +587,14 @@ get_true_hr <- function(data = NULL,
       } else "All"
       
       if (ind_var) {
-        seed_i <- if (is.null(seed)) NULL else as.integer(seed[[i]])
-        fit_i <- simulate_seeded(fit[[group]], seed_i)
-        .get_hr(fit_i, NULL)
+        
+        seed_i <- as.numeric(nm)
+        if (is.na(seed_i))
+          stop("Simulation name '", nm, "' is not a seed.",
+               call. = FALSE)
+        
+        .get_hr(simulate_seeded(fit[[group]], seed_i), NULL)
+        
       } else {
         .get_hr(fit[[group]], sigma[[group]])
       }
@@ -597,28 +606,37 @@ get_true_hr <- function(data = NULL,
     
   } # end of if (summarized)
   
-} # end of function, get_true_hr()
+} # end of function, get_expected_area()
 
 
-#' @title Get true movement speed
+
+#' @title Get expected movement speed
 #' 
 #' @importFrom ctmm %#%
 #' 
 #' @noRd
-get_true_speed <- function(data,
-                           seed = NULL,
-                           
-                           tau_p,
-                           tau_v,
-                           sigma,
-                           
-                           ind_var = TRUE,
-                           fit = NULL,
-                           
-                           grouped = FALSE,
-                           groups = NULL,
-                           
-                           summarized = FALSE) {
+get_expected_speed <- function(data,
+                               seed = NULL,
+                               
+                               tau_p,
+                               tau_v,
+                               sigma,
+                               
+                               ind_var = TRUE,
+                               fit = NULL,
+                               
+                               grouped = FALSE,
+                               groups = NULL,
+                               
+                               summarized = FALSE) {
+  
+  if (ind_var && is.null(fit))
+    stop("ind_var = TRUE requires the population fits in `fit`.",
+         call. = FALSE)
+  
+  if (!summarized && ind_var && is.null(names(data)))
+    stop("`data` must be named with the seeds that generated it.",
+         call. = FALSE)
   
   speed_from_fit <- function(fit_i, seed_i = NULL) {
     
@@ -627,7 +645,8 @@ get_true_speed <- function(data,
            "is undefined.", call. = FALSE)
     
     is_stationary <- is.character(fit_i$mean) &&
-      length(fit_i$mean) == 1L && fit_i$mean == "stationary"
+      length(fit_i$mean) == 1L && fit_i$mean == "stationary" &&
+      !(fit_i$omega > 0)
     if (is_stationary)
       return(.gaussian_mean_speed(.velocity_covm(fit_i)))
     
@@ -669,13 +688,11 @@ get_true_speed <- function(data,
     out <- lapply(seq_along(nms), function(i) {
       x <- nms[[i]]
       
-      seed_i <- if (is.null(seed)) NULL else as.integer(seed[[i]])
-      
       .get_speed(fit[[x]],
                  sigma[[x]],
                  tau_p[[x]],
                  tau_v[[x]],
-                 seed_i)
+                 seed_i = NULL)
       
     }) # end of lapply
     
@@ -694,7 +711,11 @@ get_true_speed <- function(data,
       
       if (ind_var) {
         
-        seed_i <- if (is.null(seed)) NULL else as.integer(seed[[i]])
+        seed_i <- as.numeric(nm)
+        if (is.na(seed_i))
+          stop("Simulation name '", nm, "' is not a seed.",
+               call. = FALSE)
+        
         fit_i <- simulate_seeded(fit[[group]], seed_i)
         
         .get_speed(fit_i, NULL, NULL, NULL, seed_i)
@@ -714,7 +735,7 @@ get_true_speed <- function(data,
     
   } # end of if (summarized)
   
-} # end of function, get_true_speed()
+} # end of function, get_expected_speed()
 
 
 #' @title Calculate confidence intervals
