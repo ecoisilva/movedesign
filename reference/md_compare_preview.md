@@ -102,7 +102,7 @@ if (interactive()) {
     grouped = TRUE,
     set_target = "hr",
     which_meta = "mean")
-  
+
   inputB <- md_prepare(
     data = buffalo,
     models = models,
@@ -114,7 +114,7 @@ if (interactive()) {
     grouped = TRUE,
     set_target = "hr",
     which_meta = "mean")
-  
+
   outputA <- md_run(inputA)
   outputB <- md_run(inputB)
   md_compare_preview(list(outputA,

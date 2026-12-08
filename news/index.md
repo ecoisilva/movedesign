@@ -1,5 +1,61 @@
 # Changelog
 
+## movedesign 0.3.4
+
+### Breaking changes
+
+- [`md_check()`](https://ecoisilva.github.io/movedesign/reference/md_check.md)
+  dropped `tol` and `n_converge`. The verdict now rests on a single
+  criterion, so neither a tolerance nor a number of steps applies.
+- [`md_check()`](https://ecoisilva.github.io/movedesign/reference/md_check.md)
+  returns a different `diagnostics_table`: `verdict`, `is_stable`,
+  `is_settled`, `n_needed` and `m_needed` replace `has_converged`, and
+  the object no longer carries `tolerance` or `n_converge`.
+- [`md_replicate()`](https://ecoisilva.github.io/movedesign/reference/md_replicate.md)
+  dropped `.seeds`. Replicate seeds derive from a single integer,
+  supplied as `.seed` or taken from the design’s own seed.
+
+### New features
+
+- [`md_simulate()`](https://ecoisilva.github.io/movedesign/reference/md_simulate.md)
+  and
+  [`md_prepare()`](https://ecoisilva.github.io/movedesign/reference/md_prepare.md)
+  gained limitations: fix success rate, deployment disruption, and
+  location error. These are reported by
+  [`summary()`](https://rdrr.io/r/base/summary.html) and
+  [`print()`](https://rdrr.io/r/base/print.html).
+- The report box now states study design quality as **accuracy** (is the
+  mean error within the error threshold?) and **precision** (do
+  replicates agree with one another?).
+- [`md_replicate()`](https://ecoisilva.github.io/movedesign/reference/md_replicate.md)
+  gained `auto_replicate` and `auto_max`.
+
+### Improvements
+
+- [`md_check()`](https://ecoisilva.github.io/movedesign/reference/md_check.md)
+  now judges a design on one criterion: whether a study run once lands
+  within `error_threshold` 95% of the time. The range tested is a
+  prediction interval for one further replicate.
+- The reported error band now states the population sample size it was
+  computed at, per group where groups are used.
+- [`md_prepare()`](https://ecoisilva.github.io/movedesign/reference/md_prepare.md)
+  and
+  [`md_check()`](https://ecoisilva.github.io/movedesign/reference/md_check.md)
+  warn below five tags, or five per group, where the spread across
+  replicates cannot be estimated.
+
+### Bug fixes
+
+- Fixed the stability check pooling group-level errors into the
+  population-level verdict.
+- Fixed an error in the report box when no target produced usable
+  outputs.
+- Fixed leave-one-out resampling misaligning its indices, so results
+  were attributed to the wrong individuals.
+- Fixed a crash when every target returned `NULL` during meta-analysis.
+- Fixed the seed being ignored when simulating from selected or uploaded
+  data.
+
 ## movedesign 0.3.3
 
 CRAN release: 2026-05-27

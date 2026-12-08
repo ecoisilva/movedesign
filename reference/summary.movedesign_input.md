@@ -6,7 +6,7 @@ Summary method for `movedesign_input`
 
 ``` r
 # S3 method for class 'movedesign_input'
-summary(object, ...)
+summary(object, color = TRUE, ...)
 ```
 
 ## Arguments
@@ -14,6 +14,10 @@ summary(object, ...)
 - object:
 
   An object of class `movedesign_input`
+
+- color:
+
+  Logical. Emit ANSI styling. The print method calls this with `FALSE`.
 
 - ...:
 

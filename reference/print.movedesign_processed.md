@@ -17,4 +17,5 @@ print(x, ...)
 
 - ...:
 
-  Additional arguments
+  Passed to
+  [`summary.movedesign_processed()`](https://ecoisilva.github.io/movedesign/reference/summary.movedesign_processed.md)

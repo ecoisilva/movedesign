@@ -20,6 +20,7 @@ md_plot(
   stat = c("mean", "median"),
   ci = 0.8,
   method = "HDI",
+  error_threshold = NULL,
   pal = c("#007d80", "#A12C3B"),
   m = NULL,
   show_text = TRUE,
@@ -68,12 +69,19 @@ md_plot(
   [`bayestestR::ci()`](https://easystats.github.io/bayestestR/reference/ci.html);
   default: `"HDI"`). See `?bayestestR::ci()` for more details.
 
+- error_threshold:
+
+  Numeric. Maximum allowed absolute relative error, used to color each
+  curve: `pal[1]` where the `stat` error clears it, `pal[2]` where it
+  does not. Defaults to `NULL`, which reads the threshold stored on the
+  object, and falls back to `0.05`.
+
 - pal:
 
-  Character vector of color(s) for the density, CI shading, and mean
-  line. If a single group, supply one color (default: `"#007d80"`). If
-  groups are present, supply two colors (default:
-  `c("#007d80", "#A12C3B")`).
+  Character vector of two colors. The first is used where the `stat`
+  error clears `error_threshold`, the second where it does not; the
+  second group of a grouped design takes a darker shade of whichever
+  applies. Defaults to `c("#007d80", "#A12C3B")`.
 
 - m:
 

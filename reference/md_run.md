@@ -103,7 +103,7 @@ input <- md_prepare(
   add_individual_variation = FALSE,
   set_target = "hr",
   which_meta = "mean")
-  
+
 output <- md_run(input)
 }
 ```

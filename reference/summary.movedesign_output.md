@@ -5,10 +5,8 @@ Print a structured summary of a `movedesign_output` object produced by
 or
 [`md_stack()`](https://ecoisilva.github.io/movedesign/reference/md_stack.md).
 The summary reports the study design, replication settings, estimation
-performance for each target metric, and a convergence assessment.
-
-This method runs automatically when calling `summary(output)` on a
-`movedesign_output` object.
+performance for each target metric, and, when `verbose = TRUE`, the
+study design diagnostics.
 
 ## Usage
 
@@ -18,11 +16,11 @@ summary(
   object,
   verbose = FALSE,
   m = NULL,
+  error_threshold = NULL,
   ci = 0.95,
-  tol = 0.05,
-  n_converge = 9,
   plot = TRUE,
   pal = c("#007d80", "#A12C3B"),
+  color = TRUE,
   ...
 )
 ```
@@ -40,15 +38,20 @@ summary(
 
   Logical. If `TRUE`, run
   [`md_check()`](https://ecoisilva.github.io/movedesign/reference/md_check.md)
-  and print the full convergence diagnostics. This can also display a
-  convergence plot when `plot = TRUE`. If `FALSE` (default), only the
-  convergence status is printed.
+  and print the full diagnostics. This can also display the diagnostic
+  plot when `plot = TRUE`. If `FALSE` (default), only the status is
+  printed.
 
 - m:
 
   Numeric (Optional). If provided, restricts the results to a specific
-  population sample size (`m`). Defaults to `NULL`, which checks up to
-  the maximum population sample size.
+  number of tags (`m`). Defaults to `NULL`, which uses the largest
+  number of tags available.
+
+- error_threshold:
+
+  Numeric. Upper limit of the relative error in estimation (e.g., `0.05`
+  for 5%) deemed acceptable.
 
 - ci:
 
@@ -56,25 +59,20 @@ summary(
   confidence bars and wide prediction bands. Must be between `0` and
   `1`. Default: `0.95` (95%).
 
-- tol:
-
-  Numeric. The tolerance threshold for absolute change in the cumulative
-  mean to declare convergence. Defaults to `0.05`.
-
-- n_converge:
-
-  Integer. Number of consecutive steps within tolerance required to
-  confirm convergence.
-
 - plot:
 
-  Logical. If `TRUE` (default), generates a plot of stepwise changes in
-  the cumulative mean, highlighting when convergence is achieved.
+  Logical. If `TRUE` (default), generates the diagnostic plot of
+  replicate errors against the accuracy threshold and the allowed
+  precision width.
 
 - pal:
 
   Character vector of color(s) of the plot, such as
   `c("#007d80", "#A12C3B")`) (default).
+
+- color:
+
+  Logical. Emit ANSI styling. The print method calls this with `FALSE`.
 
 - ...:
 
@@ -86,9 +84,9 @@ summary(
 [`md_stack()`](https://ecoisilva.github.io/movedesign/reference/md_stack.md)
 to generate results.
 [`md_check()`](https://ecoisilva.github.io/movedesign/reference/md_check.md)
-to inspect convergence directly.
+to inspect the diagnostics directly.
 [`md_compare()`](https://ecoisilva.github.io/movedesign/reference/md_compare.md)
-to compare designs after convergence.
+to compare designs.
 
 ## Examples
 
@@ -111,8 +109,8 @@ output <- md_replicate(input, n_replicates = 20)
 # Print standard summary:
 summary(output)
 
-# Run full convergence diagnostics:
-summary(output, verbose = TRUE, tol = 0.05)
+# Run full diagnostics:
+summary(output, verbose = TRUE)
 
 }
 ```

@@ -25,6 +25,9 @@ md_replicate(
   parallel = FALSE,
   error_threshold = 0.05,
   ncores = parallel::detectCores(),
+  auto_replicate = FALSE,
+  auto_max = 100L,
+  .seed = NULL,
   ...
 )
 ```
@@ -82,6 +85,24 @@ md_replicate(
   [`parallel::detectCores()`](https://rdrr.io/r/parallel/detectCores.html).
   Ignored when `parallel = FALSE` or on Windows.
 
+- auto_replicate:
+
+  Logical. If `TRUE`, the replicate count needed to settle the verdict
+  is computed once from the run just completed, and that many further
+  replicates are added in a single extension. Defaults to `FALSE`.
+
+- auto_max:
+
+  Integer. Largest total replicate count `auto_replicate` will ask for.
+  Beyond it no replicates are added and the reason is reported. Defaults
+  to `100`.
+
+- .seed:
+
+  (Optional) A single integer, expanded into the full seed stream: one
+  seed per tag, per replicate. Defaults to `NULL`, which falls back to a
+  new seed.
+
 - ...:
 
   Reserved for internal use.
@@ -96,12 +117,9 @@ and
 
 ## Details
 
-Each replicate calls
-[`md_run()`](https://ecoisilva.github.io/movedesign/reference/md_run.md)
-with a unique random seed, ensuring results are statistically
-independent. If the function is interrupted, it returns all results
-completed up to that point rather than discarding them. This makes it
-safe to stop a long run early and still retrieve partial results.
+If the function is interrupted, it returns all results completed up to
+that point rather than discarding them. This makes it safe to stop a
+long run early and still retrieve partial results.
 
 ### Parallel processing
 
@@ -166,10 +184,10 @@ if (interactive()) {
     grouped = FALSE,
     set_target = "hr",
     which_meta = "mean")
-  
+
   output <- md_replicate(input, n_replicates = 5)
   md_check(output)
-  
+
   # Append more replicates to an existing result:
   output <- md_replicate(output, n_replicates = 10)
 }

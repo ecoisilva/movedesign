@@ -6,7 +6,7 @@ Summary method for `movedesign_report` objects
 
 ``` r
 # S3 method for class 'movedesign_report'
-summary(object, ...)
+summary(object, color = TRUE, ...)
 ```
 
 ## Arguments
@@ -15,6 +15,10 @@ summary(object, ...)
 
   An object of class `movedesign_report`
 
+- color:
+
+  Logical. Emit ANSI styling. The print method calls this with `FALSE`.
+
 - ...:
 
-  Unused
+  Additional arguments

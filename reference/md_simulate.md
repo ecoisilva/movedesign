@@ -20,6 +20,9 @@ md_simulate(
   sigma,
   dur = NULL,
   dti = NULL,
+  error = 0,
+  prob_failure = 0,
+  prob_fixsuccess = 1,
   set_target = c("hr", "ctsd"),
   which_meta = "mean",
   grouped = FALSE,
@@ -86,6 +89,23 @@ md_simulate(
   (numeric) and `unit` (character).
 
   **Example:** `list(value = 2, unit = "hours")`
+
+- error:
+
+  Location error, in meters. This location error is added to each
+  simulated fix. Defaults to `0` (no error). `NULL` is treated as `0`.
+
+- prob_failure:
+
+  Deployment disruption. Probability that a tag fails before the end of
+  the sampling period, truncating the track (between `0` and `1`).
+  Defaults to `0` (no failure). `NULL` is treated as `0`.
+
+- prob_fixsuccess:
+
+  Fix success rate. Probability that any individual fix is successfully
+  recorded. Values below `1` thin the sampling schedule at random.
+  Defaults to `1` (no data loss). `NULL` is treated as `1`.
 
 - set_target:
 
@@ -212,6 +232,6 @@ input_grouped <- md_simulate(
   dti = list(value = 2, unit = "hours"),
   grouped = TRUE,
   which_meta = "ratio")
-  
+
 }
 ```

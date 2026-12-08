@@ -13,7 +13,7 @@ fitting_models(
   set_target = c("hr", "ctsd"),
   parallel = FALSE,
   trace = FALSE,
-  ncores = parallel::detectCores(),
+  ncores = NULL,
   ...
 )
 ```

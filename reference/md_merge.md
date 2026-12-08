@@ -82,6 +82,6 @@ if (interactive()) {
 
   md_merge(output1, output2)
   md_merge(list(output1, output2))
-  
+
 }
 ```

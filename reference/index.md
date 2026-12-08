@@ -9,7 +9,7 @@
   : Fix rates of animal tracking devices.
 
 - [`md_check()`](https://ecoisilva.github.io/movedesign/reference/md_check.md)
-  : Assess output convergence in simulation outputs
+  : Study design diagnostics across replicates
 
 - [`md_compare()`](https://ecoisilva.github.io/movedesign/reference/md_compare.md)
   : Compare estimation error across study design workflows
@@ -69,7 +69,7 @@
 - [`print(`*`<movedesign_optimized>`*`)`](https://ecoisilva.github.io/movedesign/reference/print.movedesign_optimized.md)
   :
 
-  Print method for `movedesign_optimized` objects
+  Print method for `movedesign_optimized`
 
 - [`print(`*`<movedesign_output>`*`)`](https://ecoisilva.github.io/movedesign/reference/print.movedesign_output.md)
   :
@@ -95,9 +95,7 @@
   : Run movedesign R Shiny application
 
 - [`summary(`*`<movedesign_check>`*`)`](https://ecoisilva.github.io/movedesign/reference/summary.movedesign_check.md)
-  :
-
-  Summary method for `movedesign_check` objects
+  : Summarise study design diagnostics
 
 - [`summary(`*`<movedesign_input>`*`)`](https://ecoisilva.github.io/movedesign/reference/summary.movedesign_input.md)
   :
