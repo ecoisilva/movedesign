@@ -59,7 +59,7 @@ to confirm that estimates have stabilised before drawing conclusions.
 }
 \examples{
 if (interactive()) {
-  
+
   data(buffalo)
   input <- md_prepare(
     data = buffalo,
@@ -72,7 +72,7 @@ if (interactive()) {
     grouped = TRUE,
     set_target = "hr",
     which_meta = "mean")
-  
+
   output <- md_run(input)
   md_plot_preview(output, error_threshold = 0.05)
 }

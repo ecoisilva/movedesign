@@ -2,17 +2,38 @@
 % Please edit documentation in R/utils_main.R
 \name{summary.movedesign_check}
 \alias{summary.movedesign_check}
-\title{Summary method for \code{movedesign_check} objects}
+\title{Summarise study design diagnostics}
 \usage{
-\method{summary}{movedesign_check}(object, verbose = FALSE, ...)
+\method{summary}{movedesign_check}(object, color = TRUE, ...)
 }
 \arguments{
-\item{object}{An object of class \code{movedesign_check}}
+\item{object}{A \code{movedesign_check} object from \code{\link[=md_check]{md_check()}}.}
 
-\item{verbose}{Add interpretation text}
+\item{color}{Logical. Emit ANSI styling.}
 
-\item{...}{Unused}
+\item{...}{Unused.}
+}
+\value{
+\code{object}, invisibly.
 }
 \description{
-Summary method for \code{movedesign_check} objects
+Prints the result of \code{\link[=md_check]{md_check()}}: whether the replicate count
+settles the accuracy verdict, then one block per target giving
+its verdict, the share of simulated studies that landed within
+the threshold, and what to do about it.
+}
+\details{
+\strong{Study design diagnostics:} gives the tags evaluated and the
+replicates run, against the count needed for the verdict to
+hold. Where that count has not been reached, no verdict about
+the design is reported.
+
+\strong{Each target} then gets its verdict, the share of simulated
+studies that landed within the threshold, and the options for
+moving forward. A check marks the criterion met, a cross marks
+it unmet, and a tilde marks it undecided at the replicates
+available, which is neither a pass nor a failure.
+}
+\seealso{
+\code{\link[=md_check]{md_check()}}
 }

@@ -189,7 +189,7 @@ input_grouped <- md_simulate(
   dti = list(value = 2, unit = "hours"),
   grouped = TRUE,
   which_meta = "ratio")
-  
+
 }
 
 }

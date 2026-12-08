@@ -1,13 +1,30 @@
-
 # movedesign 0.3.4
+
+## Breaking changes
+
+-   `md_check()` dropped `tol` and `n_converge`. The verdict now rests on a single criterion, so neither a tolerance nor a number of steps applies.
+-   `md_check()` returns a different `diagnostics_table`: `verdict`, `is_stable`, `is_settled`, `n_needed` and `m_needed` replace `has_converged`, and the object no longer carries `tolerance` or `n_converge`.
+-   `md_replicate()` dropped `.seeds`. Replicate seeds derive from a single integer, supplied as `.seed` or taken from the design's own seed.
 
 ## New features
 
--   Added limitations to the relevant md_* functions (fix success rate, deployment disruption, location error).
+-   `md_simulate()` and `md_prepare()` gained limitations: fix success rate, deployment disruption, and location error. These are reported by `summary()` and `print()`.
+-   The report box now states study design quality as **accuracy** (is the mean error within the error threshold?) and **precision** (do replicates agree with one another?).
+-   `md_replicate()` gained `auto_replicate` and `auto_max`.
+
+## Improvements
+
+-   `md_check()` now judges a design on one criterion: whether a study run once lands within `error_threshold` 95% of the time. The range tested is a prediction interval for one further replicate.
+-   The reported error band now states the population sample size it was computed at, per group where groups are used.
+-   `md_prepare()` and `md_check()` warn below five tags, or five per group, where the spread across replicates cannot be estimated.
 
 ## Bug fixes
 
--   Fixed minor bugs affecting performance.
+-   Fixed the stability check pooling group-level errors into the population-level verdict.
+-   Fixed an error in the report box when no target produced usable outputs.
+-   Fixed leave-one-out resampling misaligning its indices, so results were attributed to the wrong individuals.
+-   Fixed a crash when every target returned `NULL` during meta-analysis.
+-   Fixed the seed being ignored when simulating from selected or uploaded data.
 
 # movedesign 0.3.3
 

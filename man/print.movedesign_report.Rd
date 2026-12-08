@@ -9,7 +9,7 @@
 \arguments{
 \item{x}{An object of class \code{movedesign_report}}
 
-\item{...}{Unused}
+\item{...}{Passed to \code{\link[=summary.movedesign_report]{summary.movedesign_report()}}}
 }
 \description{
 Print method for \code{movedesign_report} objects

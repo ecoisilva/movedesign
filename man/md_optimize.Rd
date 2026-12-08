@@ -103,7 +103,7 @@ use stratified designs to balance data needs across individuals.
 if(interactive()) {
   obj <- md_configure(data = buffalo,
                       models = models)
-                      
+
   out <- md_optimize(tmp,
                      error_threshold = 0.05,
                      plot = TRUE)

@@ -9,7 +9,7 @@
 \arguments{
 \item{x}{An object of class \code{movedesign_input}}
 
-\item{...}{Additional arguments}
+\item{...}{Passed to \code{\link[=summary.movedesign_input]{summary.movedesign_input()}}}
 }
 \description{
 Print method for \code{movedesign_input}

@@ -9,6 +9,7 @@ md_plot(
   stat = c("mean", "median"),
   ci = 0.8,
   method = "HDI",
+  error_threshold = NULL,
   pal = c("#007d80", "#A12C3B"),
   m = NULL,
   show_text = TRUE,
@@ -36,10 +37,17 @@ credible interval (CI) to be estimated. Default to \code{0.80} (80\%).}
 to \code{bayestestR::ci()}; default: \code{"HDI"}). See \code{?bayestestR::ci()}
 for more details.}
 
-\item{pal}{Character vector of color(s) for the density, CI shading,
-and mean line. If a single group, supply one color (default:
-\code{"#007d80"}). If groups are present, supply two colors (default:
-\code{c("#007d80", "#A12C3B")}).}
+\item{error_threshold}{Numeric. Maximum allowed absolute relative
+error, used to color each curve: \code{pal[1]} where the \code{stat}
+error clears it, \code{pal[2]} where it does not. Defaults to
+\code{NULL}, which reads the threshold stored on the object, and
+falls back to \code{0.05}.}
+
+\item{pal}{Character vector of two colors. The first is used where
+the \code{stat} error clears \code{error_threshold}, the second where it
+does not; the second group of a grouped design takes a darker
+shade of whichever applies. Defaults to
+\code{c("#007d80", "#A12C3B")}.}
 
 \item{m}{Numeric (Optional). If provided, restricts the results to a
 specific population sample size (\code{m}). Defaults to \code{NULL}, which

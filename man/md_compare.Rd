@@ -126,7 +126,7 @@ if (interactive()) {
     grouped = TRUE,
     set_target = "hr",
     which_meta = "mean")
-  
+
   inputB <- md_prepare(
     data = buffalo,
     models = models,
@@ -138,13 +138,13 @@ if (interactive()) {
     grouped = TRUE,
     set_target = "hr",
     which_meta = "mean")
-  
+
   outputA <- md_replicate(inputA, n_replicates = 20)
   outputB <- md_replicate(inputB, n_replicates = 20)
-  
+
   # Plot with 80\% credible intervals:
   md_compare(list(outputA, outputB), ci = 0.80, method = "HDI")
-  
+
 }
 
 }

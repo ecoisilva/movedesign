@@ -4,10 +4,13 @@
 \alias{summary.movedesign_input}
 \title{Summary method for \code{movedesign_input}}
 \usage{
-\method{summary}{movedesign_input}(object, ...)
+\method{summary}{movedesign_input}(object, color = TRUE, ...)
 }
 \arguments{
 \item{object}{An object of class \code{movedesign_input}}
+
+\item{color}{Logical. Emit ANSI styling. The print method calls
+this with \code{FALSE}.}
 
 \item{...}{Additional arguments}
 }

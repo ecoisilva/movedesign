@@ -4,12 +4,15 @@
 \alias{summary.movedesign_report}
 \title{Summary method for \code{movedesign_report} objects}
 \usage{
-\method{summary}{movedesign_report}(object, ...)
+\method{summary}{movedesign_report}(object, color = TRUE, ...)
 }
 \arguments{
 \item{object}{An object of class \code{movedesign_report}}
 
-\item{...}{Unused}
+\item{color}{Logical. Emit ANSI styling. The print method calls
+this with \code{FALSE}.}
+
+\item{...}{Additional arguments}
 }
 \description{
 Summary method for \code{movedesign_report} objects

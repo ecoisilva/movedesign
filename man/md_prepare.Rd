@@ -25,7 +25,7 @@ md_prepare(
 \arguments{
 \item{species}{Character. A label for the focal species
 (scientific or common name). Used for display and
-bookkeeping only; does not affect results.}
+bookkeeping only, does not affect outputs.}
 
 \item{data}{A named list of telemetry objects, created with
 \code{\link[ctmm:as.telemetry]{ctmm::as.telemetry()}}, to be used as the empirical basis for the
@@ -164,18 +164,17 @@ uncertainty in downstream estimates.
 }
 \examples{
 if(interactive()) {
-  
+
   data(buffalo)
   input <- md_prepare(
     data = buffalo,
-    models = models,
     species = "buffalo",
     n_individuals = 5,
     dur = list(value = 1, unit = "month"),
     dti = list(value = 1, unit = "day"),
     set_target = "hr",
     which_meta = "mean")
-    
+
  summary(input)
 }
 

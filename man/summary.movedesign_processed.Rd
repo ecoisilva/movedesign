@@ -4,10 +4,13 @@
 \alias{summary.movedesign_processed}
 \title{Summary method for \code{movedesign_processed}}
 \usage{
-\method{summary}{movedesign_processed}(object, ...)
+\method{summary}{movedesign_processed}(object, color = TRUE, ...)
 }
 \arguments{
 \item{object}{An object of class \code{movedesign_processed}}
+
+\item{color}{Logical. Emit ANSI styling. The print method calls
+this with \code{FALSE}.}
 
 \item{...}{Additional arguments}
 }

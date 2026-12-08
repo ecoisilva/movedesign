@@ -73,12 +73,12 @@ second item listed above.
 }
 \examples{
 if(interactive()) {
-  
+
   obj <- md_replicate(...)
-  
+
   # Default: both panels
   md_plot_replicates(obj)
-  
+
   # Summary panel, custom palette, 80\% CI:
   md_plot_replicates(
     obj,
