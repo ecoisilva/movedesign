@@ -1108,6 +1108,11 @@ font-size: 12px;
   text-align: center;
   line-height: 1;
 }
+.parblock .row,
+.parblock-text > .row {
+  margin-left: 0;
+  margin-right: 0;
+}
 .parblock > .parblock-icon {
   display: block;
   color: var(--grey-800);
@@ -1734,4 +1739,28 @@ footer {
 
 .block {
   display: inline-block;
+}
+
+.bootstrap-select {
+  max-width: 100%;
+}
+
+.bootstrap-select > .dropdown-toggle {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bootstrap-select .dropdown-menu {
+  max-width: 100%;
+}
+
+.bootstrap-select .filter-option,
+.bootstrap-select .filter-option-inner,
+.bootstrap-select .filter-option-inner-inner {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
