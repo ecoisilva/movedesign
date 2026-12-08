@@ -338,6 +338,8 @@ sizeBlock <- function(type = c("n", "N_area", "N_speed"),
   if (isTRUE(marginBottom))
     cl <- paste0(cl, " margin-bottom")
   
+  percentageColor <- "color: var(--gold) !important;"
+  
   if (!is.null(value)) {
     
     if (as.numeric(value) <= 5) {
@@ -1509,7 +1511,7 @@ wrap_none <- function(text,
 #' 
 #' @noRd
 format_num <- function(value) {
-  list(color = case_when(
+  list(color = dplyr::case_when(
     value < 5 ~ "#dd4b39",
     value > 5 & value < 30 ~ "#ffa600",
     TRUE ~ "#222d32")) #, fontWeight = "bold")
@@ -1976,7 +1978,8 @@ pseudonymize <- function(data,
 #' @noRd
 var.covm <- function(sigma, average = FALSE) {
   
-  if (ncol(sigma) == 1) return(sigma@par["major"])
+  if (ncol(sigma) == 1)
+    return(attr(sigma, "par")[["major"]])
   
   sigma <- attr(sigma, "par")[c("major", "minor")]
   sigma <- sort(sigma, decreasing = TRUE)
@@ -2795,7 +2798,6 @@ ellipke <- function(m, tol = .Machine$double.eps) {
 #' @noRd
 .find_stable <- function(delta_vec, tol, n) {
   
-  length(delta_vec) <- length(delta_vec)
   if (length(delta_vec) == 0L || n <= 0L ||
       n > length(delta_vec) || !is.finite(tol) || tol < 0) {
     return(NA_integer_)
@@ -2990,6 +2992,14 @@ ellipke <- function(m, tol = .Machine$double.eps) {
       }
     }
     
+    angle <- NA_real_
+    if (!is.null(sig)) {
+      par <- attr(sig, "par")
+      if (!is.null(par) && "angle" %in% names(par)) {
+        angle <- unname(par[["angle"]])
+      }
+    }
+    
     tau <- fit$tau
     tau_p <- if ("position" %in% names(tau))
       tau[["position"]] else NA_real_
@@ -2998,12 +3008,15 @@ ellipke <- function(m, tol = .Machine$double.eps) {
     
     lookup <- c("major" = major,
                 "minor" = minor,
+                "angle" = angle,
                 "tau position" = tau_p,
                 "tau velocity" = tau_v)
     
-    if (!all(nms %in% names(lookup))) return(NULL)
+    out <- stats::setNames(rep(NA_real_, length(nms)), nms)
+    shared <- intersect(nms, names(lookup))
+    if (length(shared)) out[shared] <- unname(lookup[shared])
     
-    return(stats::setNames(unname(lookup[nms]), nms))
+    return(out)
   }
   
   if (is.null(V) || is.null(rownames(V)) ||
@@ -3041,25 +3054,6 @@ ellipke <- function(m, tol = .Machine$double.eps) {
            fold = exp(z * sd_log)))
 }
 
-#' Gradient and SI unit for a target quantity
-#' 
-#' @noRd
-.target_w <- function(target = c("hr", "ctsd")) {
-  
-  target <- match.arg(target)
-  
-  if (target == "hr")
-    return(list(w = c(major = 1/2, minor = 1/2),
-                si_unit = "m^2"))
-  
-  if (target == "ctsd")
-    return(list(w = c(major = 1/4,
-                      minor = 1/4,
-                      `tau position` = -1/2,
-                      `tau velocity` = -1/2),
-                si_unit = "meters/second"))
-}
-
 #' Confidence interval for a population mean quantity
 #' 
 #' @noRd
@@ -3067,19 +3061,42 @@ ellipke <- function(m, tol = .Machine$double.eps) {
   # sampling covariance of the estimated mean:
   # given the source dataset, where is the true population mean?
   # (shrinks toward zero as more individuals are added)
-  spec <- .target_w(target)
-  .par_interval(fit, fit$COV, est, spec$w, level = level)
+  
+  if (target == "hr")
+    spec <- list(w = c(major = 1/2, minor = 1/2),
+                 si_unit = "m^2")
+  
+  if (target == "ctsd")
+    spec <- list(w = c(major = 1/4,
+                       minor = 1/4,
+                       `tau position` = -1/2,
+                       `tau velocity` = -1/2),
+                 si_unit = "meters/second")
+  
+  return(.par_interval(fit, fit$COV, est, spec$w, level = level))
 }
 
 #' Prediction interval for an individual's quantity
 #' 
 #' @noRd
 .get_pov <- function(fit, est, target = "hr", level = 0.95) {
+  
   # population variance across individuals:
   # where would a newly tagged animal fall?
   # (converges to the true population variance rather than to zero)
-  spec <- .target_w(target)
-  .par_interval(fit, fit$POV, est, spec$w, level = level)
+  
+  if (target == "hr")
+    spec <- list(w = c(major = 1/2, minor = 1/2),
+                 si_unit = "m^2")
+  
+  if (target == "ctsd")
+    spec <- list(w = c(major = 1/4,
+                       minor = 1/4,
+                       `tau position` = -1/2,
+                       `tau velocity` = -1/2),
+                 si_unit = "meters/second")
+  
+  return(.par_interval(fit, fit$POV, est, spec$w, level = level))
 }
 
 #' Bound the population variance

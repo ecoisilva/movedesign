@@ -1,10 +1,10 @@
 
 #' @title Build input objects for hierarchical modeling
-#'
+#' 
 #' @description
 #' Constructs and organizes the required inputs for hierarchical models
 #' based on the provided simulation outputs and user specifications.
-#'
+#' 
 #' @param rv A named list containing simulation inputs, settings, and
 #'   group assignments. Must not be NULL.
 #' @param set_target Character vector specifying the target metrics.
@@ -15,7 +15,7 @@
 #'   assigments in `rv`.
 #' @param trace Logical; if TRUE, prints progress messages.
 #'   Default is FALSE.
-#'
+#' 
 #' @return A list containing:
 #'   \describe{
 #'     \item{datList}{A named list containing the inputs
@@ -52,8 +52,8 @@
     if (is.null(datList[[1]][["hr"]])) stop(danger_msg)
     else if (length(datList[[1]][["hr"]]) == 0) stop(danger_msg)
     
-    datList[[1]][["hr"]][sapply(
-      datList[[1]][["hr"]], is.null)] <- NULL
+    datList[[1]][["hr"]][vapply(
+      datList[[1]][["hr"]], is.null, logical(1))] <- NULL
     
     outList[[1]][["hr"]] <- .capture_meta(
       datList[[1]][["hr"]],
@@ -153,8 +153,43 @@
 }
 
 
+#' @title Empty meta-analysis table
+#' 
+#' @description
+#' The column layout every meta-analysis returns. Used as the
+#' starting point for accumulation, and as the return value when no
+#' target has enough usable individuals, so callers can always
+#' call `nrow()` on the result.
+#' 
+#' @keywords internal
+#' @noRd
+.meta_tbl_prototype <- function() {
+  
+  return(data.frame(
+    "type" = character(0),
+    "m" = numeric(0),
+    "sample" = numeric(0),
+    "truth" = numeric(0),
+    "est" = numeric(0),
+    "lci" = numeric(0),
+    "uci" = numeric(0),
+    "error" = numeric(0),
+    "error_lci" = numeric(0),
+    "error_uci" = numeric(0),
+    "ratio_truth" = numeric(0),
+    "ratio_est" = numeric(0),
+    "ratio_lci" = numeric(0),
+    "ratio_uci" = numeric(0),
+    "overlaps" = logical(0),
+    "is_grouped" = logical(0),
+    "group" = character(0),
+    "subpop_detected" = character(0),
+    stringsAsFactors = FALSE))
+}
+
+
 #' @title Running hierarchical models (with resampling)
-#'
+#' 
 #' @description
 #' This function performs meta-analyses on simulated animal tracking data,
 #' to estimate key movement metrics, such as mean home range area and/or
@@ -173,7 +208,7 @@
 #' parameters under different sampling scenarios.
 #' 
 #' The function leverages core methods from the `ctmm` package:
-#'
+#' 
 #' - `ctmm::akde()`: Computes home range areas using the Autocorrelated
 #'   Kernel Density Estimator (AKDE), which explicitly accounts for the
 #'   autocorrelation in animal movement data to produce statistically
@@ -243,12 +278,12 @@
 #'     \item{group}{Group label ("All", "A", "B").}
 #'     \item{subpop_detected}{Logical; was a subpopulation detected?}
 #'   }
-#'
+#' 
 #' @examples
 #' if(interactive()) {
 #'    run_meta_resamples(rv, set_target = "hr")
 #' }
-#'
+#' 
 #' @seealso
 #'   \code{\link[ctmm]{akde}}, \code{\link[ctmm]{speed}},
 #' 
@@ -278,42 +313,40 @@ run_meta_resamples <- function(rv,
   }
   
   if (randomize && (!is.numeric(max_draws) ||
-                 length(max_draws) != 1 ||
-                 max_draws <= 0))
+                    length(max_draws) != 1 ||
+                    max_draws <= 0))
     stop("'max_draws' must be a single positive numeric",
          " value when 'randomize' is TRUE")
   if (!randomize) max_draws <- 1
   
   if (!is.null(.m)) {
+    
     if (!is.numeric(.m) || .m %% 1 != 0 || .m < 1) {
       stop("'.m' must be a positive integer.")
     }
-    if (.m > length(rv$simList)) {
+    
+    n_usable <- length(rv$simList)
+    
+    if ("ctsd" %in% set_target && !is.null(rv$ctsdList)) {
+      n_usable <- min(
+        n_usable,
+        sum(!.check_for_inf_speed(rv$ctsdList)))
+    }
+    
+    if (isTRUE(subpop)) n_usable <- floor(n_usable / 2)
+    
+    if (.m > n_usable) {
       stop(sprintf(
-        "Argument `.m` (%d) exceeds number of simulations (%d)!",
-        .m, length(rv$simList)))
+        paste("Argument `.m` (%d) exceeds the %d usable",
+              "individual%s%s."),
+        .m, n_usable,
+        ifelse(n_usable == 1, "", "s"),
+        ifelse(isTRUE(subpop), " per group", "")),
+        call. = FALSE)
     }
   }
   
-  dt_meta <- data.frame(
-    "type" = character(0),
-    "m" = numeric(0),
-    "sample" = numeric(0),
-    "truth" = numeric(0),
-    "est" = numeric(0),
-    "lci" = numeric(0),
-    "uci" = numeric(0),
-    "error" = numeric(0),
-    "error_lci" = numeric(0),
-    "error_uci" = numeric(0),
-    "ratio_truth" = numeric(0),
-    "ratio_est" = numeric(0),
-    "ratio_lci" = numeric(0),
-    "ratio_uci" = numeric(0),
-    "overlaps" = logical(0),
-    "is_grouped" = logical(0),
-    "group" = character(0),
-    "subpop_detected" = character(0))
+  dt_meta <- .meta_tbl_prototype()
   
   datList <- truthList <- NULL
   
@@ -332,7 +365,7 @@ run_meta_resamples <- function(rv,
   if (length(set_target) == 0) {
     warning("No target has enough valid individuals for meta().",
             call. = FALSE)
-    return(invisible(NULL))
+    return(dt_meta)
   }
   
   out <- lapply(set_target, function(target) {
@@ -373,9 +406,6 @@ run_meta_resamples <- function(rv,
     
     if (subpop) {
       input_groups <- datList[["groups"]][[target]]
-      
-      nms_group_A <- names(input[["All"]][rv$groups[[2]][["A"]]])
-      nms_group_B <- names(input[["All"]][rv$groups[[2]][["B"]]])
       input <- c(input, input_groups)
     }
     
@@ -399,11 +429,11 @@ run_meta_resamples <- function(rv,
     if (max_draws > max(combinations_df$n_combinations,
                         na.rm = TRUE)) {
       warning(paste0(
-          "n_resamples = ", .msg(max_draws, "danger"),
-          " exceeds the maximum number of unique combinations.",
-          "\nOnly ", .msg(max(combinations_df$n_combinations),
-                          "danger"),
-          " unique combination(s) will be drawn.\n"), call. = FALSE)
+        "n_resamples = ", .msg(max_draws, "danger"),
+        " exceeds the maximum number of unique combinations.",
+        "\nOnly ", .msg(max(combinations_df$n_combinations),
+                        "danger"),
+        " unique combination(s) will be drawn.\n"), call. = FALSE)
     }
     
     start_total <- Sys.time()
@@ -421,7 +451,8 @@ run_meta_resamples <- function(rv,
         if (is.null(.seed)) {
           unit_seed <- NULL
         } else {
-          unit_seed <- .seed + ( m * 10^6 ) + i
+          # Kept inside the integer range set.seed() accepts:
+          unit_seed <- (.seed + (m * 10^6) + i) %% 2147483647
         }
         
         sets <- .get_sets(x,
@@ -528,8 +559,9 @@ run_meta_resamples <- function(rv,
           truth[["All"]] <- true_estimate[[target]]
           
           out_est[["All"]] <- .get_estimates(out_meta[["All"]]$meta)
-          out_err[["All"]] <- sapply(out_est[["All"]], .get_errors,
-                                     truth = truth[["All"]])
+          out_err[["All"]] <- vapply(
+            out_est[["All"]], .get_errors,
+            truth = truth[["All"]], numeric(1))
           
           truth_ratio <- NA
           out_ratio <- c("lci" = NA, "est" = NA, "uci" = NA)
@@ -593,10 +625,9 @@ run_meta_resamples <- function(rv,
               truth_ratio <- true_ratio[[target]]
               ratios <- .get_ratios(out_meta[["groups"]])
               
-              out_ratio <- c(
-                "lci" = .get_ratios(out_meta[["groups"]])$lci,
-                "est" = .get_ratios(out_meta[["groups"]])$est,
-                "uci" = .get_ratios(out_meta[["groups"]])$uci)
+              out_ratio <- c("lci" = ratios$lci,
+                             "est" = ratios$est,
+                             "uci" = ratios$uci)
               
               # out_ratio_err <- c(
               #   "lci" = (ratio_lci - truth_ratio) / truth_ratio,
@@ -645,7 +676,7 @@ run_meta_resamples <- function(rv,
               } # end of [group] loop
               
             } # end of if (is.null(out_meta[["groups"]]))
-          
+            
           } # end of if (subpop)
           
         } # end of if (is.null(out_meta[["All"]]))
@@ -678,13 +709,16 @@ run_meta_resamples <- function(rv,
     
   }) # end of [set_target] lapply
   
+  out <- out[!vapply(out, is.null, logical(1))]
+  if (length(out) == 0) return(dt_meta)
+  
   return(dplyr::distinct(do.call(rbind, out)))
   
 }
 
 
 #' @title Running hierarchical models
-#'
+#' 
 #' @description
 #' Performs hierarchical meta-analyses on animal movement simulation
 #' outputs to estimate key movement metrics, such as mean home range area
@@ -692,7 +726,7 @@ run_meta_resamples <- function(rv,
 #' also compare these metrics between two groups (via ratios) if specified.
 #' 
 #' The function leverages core methods from the `ctmm` package:
-#'
+#' 
 #' - `ctmm::akde()`: Computes home range areas using the Autocorrelated
 #'   Kernel Density Estimator (AKDE), which explicitly accounts for the
 #'   autocorrelation in animal movement data to produce statistically
@@ -760,6 +794,8 @@ run_meta <- function(rv,
   .only_max_m <- dots[[".only_max_m"]] %||% FALSE
   .lists <- dots[[".lists"]] %||% NULL
   .seed <- dots[[".seed"]] %||% NULL
+  .max_m <- dots[[".max_m"]] %||% NULL
+  .m <- dots[[".m"]] %||% NULL
   
   return(run_meta_resamples(rv,
                             set_target = set_target,
@@ -771,23 +807,25 @@ run_meta <- function(rv,
                             .automate_seq = .automate_seq,
                             .only_max_m = .only_max_m,
                             .lists = .lists,
-                            .seed = .seed))
+                            .seed = .seed,
+                            .max_m = .max_m,
+                            .m = .m))
 }
 
 
 #' @title Running LOOCV on hierarchical model outputs
-#'
+#' 
 #' @description
 #' Performs Leave-One-Out Cross-Validation (LOOCV) on hierarchical model
 #' outputs to assess the influence of individual simulated animals on
 #' population-level estimates. Supports analyses with or without
 #' groups.
-#'
+#' 
 #' In each iteration, the function removes one individual, refits
 #' the hierarchical model to the remaining dataset, and recalculates
 #' the target population-level estimates. This process is repeated until
 #' every individual has been excluded once.
-#'
+#' 
 #' This approach provides insight into how sensitive overall conclusions 
 #' are to specific individuals. This helps identify influential
 #' individuals and assess robustness.
@@ -818,7 +856,7 @@ run_meta <- function(rv,
 #' if(interactive()) {
 #'    run_meta_loocv(rv, set_target = "hr")
 #' }
-#'
+#' 
 #' @return A data frame containing summarized simulation outputs.
 #' 
 #' @keywords internal
@@ -834,12 +872,13 @@ run_meta_loocv <- function(rv,
   .max_m <- dots[[".max_m"]] %||% NULL
   .progress <- dots[[".progress"]] %||% FALSE
   .lists <- dots[[".lists"]] %||% NULL
+  .m <- dots[[".m"]] %||% NULL
   
   pb <- NULL
   dt_meta <- NULL
   
   if (inherits(rv, "reactivevalues")) {
-    rv_list <- reactiveValuesToList(rv)
+    rv_list <- shiny::reactiveValuesToList(rv)
   } else { rv_list <- rv }
   
   out <- lapply(set_target, function(target) {
@@ -848,8 +887,14 @@ run_meta_loocv <- function(rv,
       is_ctsd <- !.check_for_inf_speed(rv_list$ctsdList)
       simList <- rv_list$simList[is_ctsd]
       ctsdList <- rv_list$ctsdList[is_ctsd]
+      simfitList <- rv_list$simfitList[is_ctsd]
+      seedList <- rv_list$seedList[is_ctsd]
+      akdeList <- rv_list$akdeList[is_ctsd]
     } else {
       simList <- rv_list$simList
+      simfitList <- rv_list$simfitList
+      seedList <- rv_list$seedList
+      akdeList <- rv_list$akdeList
     }
     
     if (length(simList) == 0) return(NULL)
@@ -859,7 +904,7 @@ run_meta_loocv <- function(rv,
     max_m <- if (is.null(.max_m)) n_total else min(.max_m, n_total)
     
     if (.progress) {
-      pb <- txtProgressBar(min = 1, max = max_m, style = 3)
+      pb <- utils::txtProgressBar(min = 1, max = max_m, style = 3)
     }
     
     x <- 1
@@ -870,31 +915,25 @@ run_meta_loocv <- function(rv,
       sim_idx <- seq_len(max_m)
       tmp_file <- rlang::duplicate(rv_list, shallow = FALSE)
       
-      tmp_file$seedList <- rv_list$seedList[sim_idx][-x]
+      tmp_file$seedList <- seedList[sim_idx][-x]
       tmp_file$simList <- simList[sim_idx][-x]
-      tmp_file$simfitList <- rv_list$simfitList[sim_idx][-x]
+      tmp_file$simfitList <- simfitList[sim_idx][-x]
       if (target == "hr") 
-        tmp_file$akdeList <- rv_list$akdeList[sim_idx][-x]
+        tmp_file$akdeList <- akdeList[sim_idx][-x]
       if (target == "ctsd") 
         tmp_file$ctsdList <- ctsdList[sim_idx][-x]
-      tmp_file$seedList <- rv_list$seedList[sim_idx][-x]
       
       if (target == "ctsd" && length(tmp_file$ctsdList) > 0) {
-        tmp_file$ctsdList[sapply(tmp_file$ctsdList, is.null)] <- NULL
+        tmp_file$ctsdList[vapply(
+          tmp_file$ctsdList, is.null, logical(1))] <- NULL
         
-        new_i <- 0
-        new_list <- list()
-        for (i in seq_along(tmp_file$ctsdList)) {
-          if (tmp_file$ctsdList[[i]]$CI[, "est"] != "Inf") {
-            new_i <- new_i + 1
-            new_list[[new_i]] <- tmp_file$ctsdList[[i]]
-          }
-        }
+        keep <- vapply(tmp_file$ctsdList, function(z) {
+          return(isTRUE(is.finite(z$CI[, "est"][[1]])))
+        }, logical(1))
         
-        if (length(new_list) == 0) new_list <- NULL
-        
-        tmp_file$ctsdList <- new_list
-        tmp_file$ctsdList[sapply(tmp_file$ctsdList, is.null)] <- NULL
+        tmp_file$ctsdList <- if (any(keep)) {
+          tmp_file$ctsdList[keep]
+        } else NULL
         
       } # end of if (target == "ctsd" &&
       #              length(tmp_file$ctsdList) > 0)
@@ -902,10 +941,12 @@ run_meta_loocv <- function(rv,
       tmp_dt <- NULL
       tmp_dt <- run_meta(tmp_file,
                          set_target = target,
-                         .only_max_m = TRUE,
-                         .automate_seq = TRUE)
+                         .only_max_m = .only_max_m,
+                         .automate_seq = TRUE,
+                         .max_m = .max_m,
+                         .m = .m)
       
-      if (nrow(tmp_dt) > 0) {
+      if (!is.null(tmp_dt) && nrow(tmp_dt) > 0) {
         tmp_dt$x <- x
         if (is.null(dt_meta)) {
           dt_meta <- tmp_dt
@@ -914,15 +955,18 @@ run_meta_loocv <- function(rv,
         }
       }
       
-      if (.progress) setTxtProgressBar(pb, x)
+      if (.progress) utils::setTxtProgressBar(pb, x)
       
     } # end of [x] loop (individuals)
+    
+    if (.progress && !is.null(pb)) close(pb)
     
     return(dt_meta)
     
   }) # end of [set_target] lapply
   
-  if (.progress && !is.null(pb)) close(pb)
+  out <- out[!vapply(out, is.null, logical(1))]
+  if (length(out) == 0) return(.meta_tbl_prototype())
   
   return(dplyr::distinct(do.call(rbind, out)))
   

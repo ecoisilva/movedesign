@@ -1708,17 +1708,14 @@ md_stack <- function(obj, error_threshold = 0.05, ...) {
 #'   [parallel::detectCores()]. Ignored when `parallel = FALSE` or
 #'   on Windows.
 #' 
+#' @param .seed (Optional) A single integer, expanded into the full
+#'   seed stream: one seed per tag, per replicate. Defaults to `NULL`,
+#'   which falls back to a new seed.
+#' 
 #' @param auto_replicate Logical. If `TRUE`, the replicate count
 #'   needed to settle the verdict is computed once from the run
 #'   just completed, and that many further replicates are added in
 #'   a single extension. Defaults to `FALSE`.
-#' 
-#'   The target is fixed before any further replicate is run, and
-#'   the run is never extended twice. Re-checking after each
-#'   replicate and stopping at the first agreement would be
-#'   optional stopping: the estimates are noisy, so the run would
-#'   halt on a favourable fluctuation and designs would clear the
-#'   threshold more often than they should.
 #' 
 #' @param auto_max Integer. Largest total replicate count
 #'   `auto_replicate` will ask for. Beyond it no replicates are
@@ -1731,8 +1728,7 @@ md_stack <- function(obj, error_threshold = 0.05, ...) {
 #' [md_plot()], and [md_plot_replicates()].
 #' 
 #' @details
-#' Each replicate calls [md_run()] with a unique random seed,
-#' ensuring results are statistically independent. If the function is
+#' If the function is
 #' interrupted, it returns all results completed up to that point
 #' rather than discarding them. This makes it safe to stop a long run
 #' early and still retrieve partial results.
@@ -1802,6 +1798,7 @@ md_replicate <- function(obj,
                          ncores = parallel::detectCores(),
                          auto_replicate = FALSE,
                          auto_max = 100L,
+                         .seed = NULL,
                          ...) {
   
   stopifnot(is.numeric(n_replicates) && n_replicates > 0)
@@ -1835,7 +1832,7 @@ md_replicate <- function(obj,
     base_input <- obj$input
     existing_out <- obj$data
     existing_meta <- obj$summary
-    offset <- obj$data$n_replicates
+    offset <- as.integer(obj$data$n_replicates %||% 0L)
     
   } else {
     if (!.override && n_replicates < 5)
@@ -1847,6 +1844,25 @@ md_replicate <- function(obj,
     offset <- 0
   }
   
+  n_per_rep <- as.integer(base_input$n_individuals)
+  n_replicates <- as.integer(n_replicates)
+  
+  seeds <- NULL
+  seed_from <- .seed %||% base_input$seed
+  
+  if (!is.null(seed_from) &&
+      is.numeric(seed_from) &&
+      length(seed_from) == 1L &&
+      is.finite(seed_from)) {
+    
+    n_total <- (offset + n_replicates) * n_per_rep
+    stream <- .md_seed_stream(seed_from, n_total)
+    
+    if (!is.null(stream) && length(stream) == n_total) {
+      seeds <- stream[(offset * n_per_rep + 1L):n_total]
+    }
+  }
+  
   .worker <- function(i) {
     rep_id <- offset + i
     
@@ -1855,7 +1871,16 @@ md_replicate <- function(obj,
       " Replicate ", crayon::yellow(rep_id), " out of ",
       crayon::yellow(offset + n_replicates)))
     
-    out <- md_run(base_input, trace = trace)
+    seeds_i <- NULL
+    if (!is.null(seeds)) {
+      idx <- ((i - 1L) * n_per_rep + 1L):(i * n_per_rep)
+      seeds_i <- as.list(seeds[idx])
+    }
+    
+    rep_input <- base_input
+    if (isTRUE(parallel)) rep_input$parallel <- FALSE
+    
+    out <- md_run(rep_input, trace = trace, .seeds = seeds_i)
     
     set_m <- if (verbose) NULL else base_input$n_individuals
     meta <- run_meta_resamples(out,
@@ -1906,14 +1931,15 @@ md_replicate <- function(obj,
     } else {
       
       if (!trace)
-        pb <- txtProgressBar(min = 0, max = n_replicates, style = 3)
+        pb <- utils::txtProgressBar(
+          min = 0, max = n_replicates, style = 3)
       
       for (i in seq_len(n_replicates)) {
         out <- .worker(i)
         outList[[i]] <- out$out
         metaList[[i]] <- out$meta
         completed <- i
-        if (!trace) setTxtProgressBar(pb, i)
+        if (!trace) utils::setTxtProgressBar(pb, i)
       }
       
       if (!trace) close(pb)
@@ -2023,11 +2049,6 @@ md_replicate <- function(obj,
          verbose = verbose), class = "movedesign")
   class(out) <- unique(c("movedesign_output", class(out)))
   
-  # One extension, to a count fixed before it starts. The call
-  # below passes `auto_replicate = FALSE`, so a run is never
-  # extended twice however far the second run lands from the
-  # target.
-  
   if (isTRUE(auto_replicate) && completed > 0L) {
     
     chk <- tryCatch(
@@ -2053,7 +2074,8 @@ md_replicate <- function(obj,
           parallel = parallel,
           error_threshold = error_threshold,
           ncores = ncores,
-          auto_replicate = FALSE))
+          auto_replicate = FALSE,
+          .seed = .seed))
       }
     }
   }
@@ -2536,10 +2558,16 @@ md_plot_preview <- function(obj,
 #' @param method Character. Credible interval estimation method (passed
 #'   to `bayestestR::ci()`; default: `"HDI"`). See `?bayestestR::ci()`
 #'   for more details.
-#' @param pal Character vector of color(s) for the density, CI shading,
-#'   and mean line. If a single group, supply one color (default:
-#'   `"#007d80"`). If groups are present, supply two colors (default:
-#'   `c("#007d80", "#A12C3B")`).
+#' @param error_threshold Numeric. Maximum allowed absolute relative
+#'   error, used to color each curve: `pal[1]` where the `stat`
+#'   error clears it, `pal[2]` where it does not. Defaults to
+#'   `NULL`, which reads the threshold stored on the object, and
+#'   falls back to `0.05`.
+#' @param pal Character vector of two colors. The first is used where
+#'   the `stat` error clears `error_threshold`, the second where it
+#'   does not; the second group of a grouped design takes a darker
+#'   shade of whichever applies. Defaults to
+#'   `c("#007d80", "#A12C3B")`.
 #' @param m Numeric (Optional). If provided, restricts the results to a
 #'   specific population sample size (`m`). Defaults to `NULL`, which
 #'   checks up to the maximum population sample size.
@@ -2609,6 +2637,7 @@ md_plot <- function(x,
                     stat = c("mean", "median"),
                     ci = 0.8,
                     method = "HDI",
+                    error_threshold = NULL,
                     pal = c("#007d80", "#A12C3B"),
                     m = NULL,
                     show_text = TRUE,
@@ -2620,10 +2649,6 @@ md_plot <- function(x,
   
   # Input validation:
   stat <- match.arg(stat)
-  stat_text <- switch(stat,
-                      mean = "x\u0305",
-                      median = "x\u0303",
-                      tools::toTitleCase(stat))
   
   warnings_list <- character(0L)
   
@@ -2655,6 +2680,14 @@ md_plot <- function(x,
            mean = mean(x, na.rm = TRUE),
            median = median(x, na.rm = TRUE))
   }
+  
+  .darken <- function(hex, factor = 0.65) {
+    v <- grDevices::col2rgb(hex) * factor
+    return(grDevices::rgb(t(v), maxColorValue = 255))
+  }
+  
+  pal_within <- c(pal[1], .darken(pal[1]))
+  pal_outside <- c(pal[2], .darken(pal[2]))
   
   .safe_extract_cri <- function(x, method = method, ci = ci) {
     
@@ -2857,16 +2890,6 @@ md_plot <- function(x,
     return(text_data)
   }
   
-  .build_layers <- function(data, types, groups, FUN) {
-    dplyr::bind_rows(
-      lapply(groups, function(gr) {
-        lapply(types, function(tp) {
-          FUN(data[data$type == tp &
-                     data$group == gr, ], tp, gr)
-        })
-      }))
-  }
-  
   # Preprocess designs:
   
   processed <- lapply(x, function(input) {
@@ -2941,6 +2964,39 @@ md_plot <- function(x,
         }))
     }
     
+    thr <- error_threshold %||% input$error_threshold %||% 0.05
+    
+    .pal_for <- function(gr, is_out) {
+      k <- match(as.character(gr), groups)
+      if (is.na(k)) k <- 1L
+      base <- if (isTRUE(is_out)) pal_outside else pal_within
+      return(base[[min(k, length(base))]])
+    }
+    
+    status_map <- unlist(lapply(groups, function(gr) {
+      out <- lapply(types, function(tp) {
+        d <- data[data$type == tp & data$group == gr, ,
+                  drop = FALSE]
+        if (!nrow(d)) return(NULL)
+        sv <- .get_stat(d$error)
+        is_out <- is.finite(sv) && abs(sv) > thr
+        stats::setNames(
+          .pal_for(gr, is_out),
+          paste(as.character(tp), as.character(gr)))
+      })
+      return(unlist(out))
+    }))
+    
+    .col_of <- function(tp, gr) {
+      if (!length(tp)) return(character(0))
+      out <- unname(status_map[
+        paste(as.character(tp), as.character(gr))])
+      out[is.na(out)] <- pal_within[[1]]
+      return(out)
+    }
+    
+    data$col <- .col_of(data$type, data$group)
+    
     dens_full <- .apply_builder(
       function(d, tp, gr)
         .build_density(d, tp, gr, shaded = FALSE))
@@ -2953,6 +3009,17 @@ md_plot <- function(x,
       function(d, tp, gr)
         .build_text(d, tp, gr, global_x_range))
     text_data <- .resolve_label_positions(text_data)
+    
+    if (nrow(dens_full)) {
+      dens_full$col <- .col_of(dens_full$type, dens_full$group)
+    }
+    if (nrow(dens_shaded)) {
+      dens_shaded$col <- .col_of(dens_shaded$type,
+                                 dens_shaded$group)
+    }
+    if (nrow(text_data)) {
+      text_data$col <- .col_of(text_data$type, text_data$group)
+    }
     
     if (length(processed) > 1) {
       set_title <- paste("Design", i)
@@ -2973,10 +3040,6 @@ md_plot <- function(x,
       set_n_tags, ", tracked for ",
       input$data$dur$value, " ", input$data$dur$unit,
       " every ", txt_tdi, "\n", input$data$n_replicates, " replicates")
-    
-    set_caption <- paste0(
-      "Shaded region: ", as.integer(ci * 100L),
-      "% credible interval; dotted line = ", stat)
     
     .stat_label <- function(row) {
       value <- scales::percent(row$stat_value, accuracy = 0.1)
@@ -3014,7 +3077,7 @@ md_plot <- function(x,
       ggplot2::geom_jitter(
         ggplot2::aes(
           x = .data$error, y = 0,
-          color = .data$group),
+          color = .data$col),
         height = 0, width = 0.001,
         shape = "|", size = 8, alpha = 0.8) +
       
@@ -3024,7 +3087,7 @@ md_plot <- function(x,
         ggplot2::aes(
           x = .data$x,
           y = .data$y,
-          fill = .data$group),
+          fill = .data$col),
         alpha = 0.05, position = "identity")
     
     # Layered CI shading:
@@ -3034,7 +3097,7 @@ md_plot <- function(x,
           data = dens_shaded,
           ggplot2::aes(x = .data$x,
                        y = .data$y,
-                       fill = .data$group),
+                       fill = .data$col),
           alpha = ci_area_alphas[i_glow],
           position = "identity")
       }
@@ -3045,7 +3108,7 @@ md_plot <- function(x,
       data = text_data,
       ggplot2::aes(
         xintercept = .data$stat_value,
-        color = .data$group),
+        color = .data$col),
       linetype = "dotted",
       linewidth = 0.5)
     
@@ -3056,15 +3119,15 @@ md_plot <- function(x,
         ggplot2::aes(
           x = .data$x,
           y = .data$y,
-          color = .data$group),
+          color = .data$col),
         linewidth = glow_widths[i_glow],
         alpha = glow_alphas[i_glow])
     }
     
     # Scales:
     p <- p +
-      ggplot2::scale_color_manual(values = pal, drop = TRUE) +
-      ggplot2::scale_fill_manual(values = pal, drop = TRUE) +
+      ggplot2::scale_color_identity() +
+      ggplot2::scale_fill_identity() +
       ggplot2::scale_x_continuous(
         labels = scales::percent_format(accuracy = 1),
         breaks = scales::breaks_pretty(n = 5),
@@ -3081,7 +3144,9 @@ md_plot <- function(x,
         "Shaded region: ", as.integer(ci * 100L),
         "% credible interval \u2022 ",
         "Dotted vertical line(s): ", stat,
-        "\nEach tick mark represents one replicate"),
+        "\nEach tick mark represents one replicate",
+        "\nColour marks whether the ", stat,
+        " error clears the threshold"),
       x = "Relative error (%)",
       y = NULL) +
       ggplot2::guides(color = "none", fill = "none") +
@@ -3115,7 +3180,7 @@ md_plot <- function(x,
             x = .data$stat_value + .data$x_adjust,
             y = .data$label_y,
             label = .data$label,
-            color = .data$group),
+            color = .data$col),
           size = 3.6,
           hjust = text_data$hjust,
           # fontface = "bold",
@@ -3141,16 +3206,19 @@ md_plot <- function(x,
   if (.verbose) {
     
     out <- suppressMessages(
-      lapply(processed, function(x) {
+      lapply(processed, function(p) {
         
-        data <- x$data
-        cri <- dplyr::bind_rows(
-          lapply(groups, function(gr) {
-            lapply(types, function(tp) {
-              d <- data[data$type == tp & data$group == gr, ]
-              dens <- stats::density(d$error, na.rm = TRUE)
-              df <- data.frame(x = dens$x, y = dens$y,
-                               type = tp, group = gr)
+        data <- p$data
+        types_p <- unique(data$type)
+        groups_p <- if (p$has_groups) c("A", "B") else "All"
+        
+        return(dplyr::bind_rows(
+          lapply(groups_p, function(gr) {
+            lapply(types_p, function(tp) {
+              
+              d <- data[data$type == tp &
+                          data$group == gr, , drop = FALSE]
+              if (!nrow(d)) return(NULL)
               
               tmp <- .safe_extract_cri(
                 d$error, method = method, ci = ci)
@@ -3159,7 +3227,7 @@ md_plot <- function(x,
               
               return(tmp)
               
-            })}))
+            })})))
       })
     )
     
@@ -5348,6 +5416,8 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
       crayon::yellow(n_replicates)))
     
     obj$n_individuals <- ifelse(obj$grouped, m * 2, m)
+    
+    if (isTRUE(parallel)) obj$parallel <- FALSE
     
     if (is.null(seeds))
       return(md_run(obj, trace = FALSE))
@@ -8170,3 +8240,4 @@ read_md <- function(filepath) {
                 design_processed = out$design_processed))
   }
 }
+

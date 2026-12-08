@@ -1111,8 +1111,7 @@ print.movedesign_output <- function(x, ...) {
 #' @noRd
 .md_needs_reps <- function(diag) {
   
-  undecided <- c("unknown", "unstable",
-                 "borderline", "imprecise_borderline")
+  undecided <- c("unknown", "unstable", "imprecise_borderline")
   
   return(any(diag$verdict %in% undecided) ||
            any(!diag$is_stable))
@@ -1177,7 +1176,6 @@ summary.movedesign_check <- function(object,
            imprecise = "Not precise",
            imprecise_borderline = "Borderline precision",
            inaccurate = "Not accurate",
-           borderline = "Borderline accuracy",
            unknown = paste("Fewer than", n_min, "replicates"),
            unstable = "Not enough replicates",
            v)
@@ -1185,8 +1183,7 @@ summary.movedesign_check <- function(object,
   
   .mark_of <- function(v) {
     if (identical(v, "sufficient")) return(TRUE)
-    if (v %in% c("unstable", "borderline",
-                 "imprecise_borderline")) {
+    if (v %in% c("unstable", "imprecise_borderline")) {
       return(NA)
     }
     return(FALSE)
@@ -1360,19 +1357,6 @@ summary.movedesign_check <- function(object,
   
   n_practical <- 200L
   
-  .reps_txt <- function(n) {
-    
-    if (!isTRUE(is.finite(n))) {
-      return("no replicate count settles it")
-    }
-    
-    if (n > n_practical) {
-      return(paste("more than", n_practical, "replicates"))
-    }
-    
-    return(paste("about", signif(n, 2), "replicates"))
-  }
-  
   diag <- object$diagnostics_table
   
   error_threshold <- object$error_threshold
@@ -1459,19 +1443,6 @@ summary.movedesign_check <- function(object,
               "against a threshold of",
               paste0("\u00b1", .md_pct(error_threshold))),
         .remedy(row)),
-      borderline = c(
-        paste0("mean error is within [",
-               .md_pct(row$accuracy_lci), ", ",
-               .md_pct(row$accuracy_uci),
-               "], which straddles the threshold"),
-        if (!isTRUE(is.finite(row$n_needed)) ||
-            row$n_needed > n_practical) {
-          paste0("Either ", .fix_lever(row$type),
-                 ", or accept it as borderline.")
-        } else {
-          paste("Run", .reps_txt(row$n_needed),
-                "to settle it.")
-        }),
       unknown = c(
         paste(row$n_reps, "replicates available,",
               n_min, "needed to compute the diagnostics"),
@@ -2573,8 +2544,6 @@ print.movedesign_report <- function(x, ...) {
   
   spread <- match.arg(spread)
   
-  # Every interval below is two-sided at `conf`.
-  
   p_lo <- (1 - conf) / 2
   p_hi <- 1 - p_lo
   
@@ -2584,6 +2553,8 @@ print.movedesign_report <- function(x, ...) {
   
   .empty <- data.frame(
     m = m,
+    error_threshold = error_threshold,
+    precision_width = precision_width,
     n_reps = 0L,
     has_enough_reps = FALSE,
     err_mean = NA_real_,
@@ -2765,6 +2736,8 @@ print.movedesign_report <- function(x, ...) {
   
   return(data.frame(
     m = m,
+    error_threshold = error_threshold,
+    precision_width = precision_width,
     n_reps = n,
     has_enough_reps = has_enough_reps,
     err_mean = err_mean,
@@ -2815,8 +2788,12 @@ print.movedesign_report <- function(x, ...) {
   
   if (!isTRUE(diag$covers)) {
     
-    if (!isTRUE(diag$is_accurate) &&
-        !isTRUE(diag$is_borderline))
+    et <- diag$error_threshold
+    if (is.null(et) || !is.finite(et)) et <- 0.05
+    
+    offset <- abs(diag$err_mean)
+    
+    if (is.finite(offset) && offset > et)
       return("inaccurate")
     
     if (!isTRUE(diag$is_precise) &&
@@ -3027,15 +3004,13 @@ print.movedesign_report <- function(x, ...) {
         legend.position = "none")
   }
   
-  # Diagnostics are evaluated at one sample size; the points come
-  # from that same m.
-  
   m_at <- diag$m[1]
   
   diag_plot <- .type_f(diag)
   
   diag_plot$col_accuracy <- ifelse(
-    diag_plot$is_accurate, "within", "outside")
+    abs(diag_plot$err_mean) <= error_threshold,
+    "within", "outside")
   diag_plot$col_precision <- ifelse(
     diag_plot$is_precise, "within", "outside")
   
@@ -3604,4 +3579,29 @@ print.movedesign_report <- function(x, ...) {
                   crayon::yellow(paste(bound$dti$value,
                                        bound$dti$unit)),
                   crayon::silver(.tag(bound$dti_from))))))
+}
+
+
+#' Derive a reproducible seed stream from a single seed
+#' @noRd
+.md_seed_stream <- function(seed, n, max_seed = 1e7) {
+  
+  if (is.null(seed) || !is.finite(seed) || n < 1) return(NULL)
+  
+  has_state <- exists(".Random.seed", envir = .GlobalEnv)
+  old <- if (has_state) {
+    get(".Random.seed", envir = .GlobalEnv)
+  } else NULL
+  
+  on.exit({
+    if (has_state) {
+      assign(".Random.seed", old, envir = .GlobalEnv)
+    } else if (exists(".Random.seed", envir = .GlobalEnv)) {
+      rm(".Random.seed", envir = .GlobalEnv)
+    }
+  }, add = TRUE)
+  
+  set.seed(as.integer(seed))
+  return(sample.int(as.integer(max_seed), as.integer(n),
+                    replace = FALSE))
 }
