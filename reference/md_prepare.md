@@ -117,8 +117,7 @@ md_prepare(
   - `"ratio"` - compares the mean between groups `"A"` and `"B"`.
     Requires `groups` to be specified.
 
-  - `NULL` - single-individual inference. Requires `data` to be a single
-    telemetry object rather than a list.
+  Single-individual inference is not currently supported.
 
 - add_individual_variation:
 
