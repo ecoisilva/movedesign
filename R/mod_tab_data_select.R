@@ -1,13 +1,11 @@
 #' tab_data_select UI Function
-#'
-#' @description A shiny Module.
-#'
+#' 
+#' @description Select data from ctmm tab
 #' @param id,input,output,session Internal parameters for {shiny}.
-#'
+#' 
 #' @noRd
-#'
+#' 
 #' @importFrom shiny NS tagList
-#'
 mod_tab_data_select_ui <- function(id) {
   ns <- NS(id)
   tagList(
@@ -185,6 +183,20 @@ mod_tab_data_select_ui <- function(id) {
               ) # end of box // selectBox_sizes
           ), # end of div
           
+          ## Population uncertainty: --------------------------------------
+          
+          div(class = "col-lg-12 no-padding",
+              shinydashboardPlus::box(
+                title = span("Population estimates:", class = "ttl-box"),
+                id = ns("selectBox_pop"),
+                width = NULL, solidHeader = FALSE,
+                collapsible = TRUE,
+                
+                uiOutput(ns("selectUI_pop"))
+                
+              ), # end of box // selectBox_pop
+          ), # end of div
+          
           # Additional information: ---------------------------------------
           
           shinydashboardPlus::box(
@@ -210,7 +222,7 @@ mod_tab_data_select_ui <- function(id) {
 }
 
 #' tab_data_select Server Functions
-#'
+#' 
 #' @noRd
 mod_tab_data_select_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
@@ -270,7 +282,7 @@ mod_tab_data_select_server <- function(id, rv) {
     # DYNAMIC UI ELEMENTS -------------------------------------------------
     ## Hide all boxes at start: -------------------------------------------
     
-    boxnames <- c("schedule", 
+    boxnames <- c("schedule",
                   "pars",
                   "sizes",
                   "misc")
@@ -278,6 +290,25 @@ mod_tab_data_select_server <- function(id, rv) {
     for (i in seq_along(boxnames)) {
       shinyjs::hide(id = paste0("selectBox_", boxnames[i]))
     }
+    
+    shinyjs::hide(id = "selectBox_pop")
+    observe({
+      
+      show_pop <- isTRUE(rv$add_ind_var) &&
+        !is.null(rv$meanfitList) &&
+        !is.null(rv$meanfitList[["All"]])
+      
+      if (show_pop) {
+        shinyjs::show(id = "selectBox_pop")
+      } else {
+        shinyjs::hide(id = "selectBox_pop")
+      }
+      
+    }) %>% # end of observe,
+      bindEvent(rv$add_ind_var,
+                rv$meanfitList,
+                ignoreNULL = FALSE,
+                ignoreInit = TRUE)
     
     observe({
       req(rv$active_tab, rv$data_type)
@@ -315,7 +346,7 @@ mod_tab_data_select_server <- function(id, rv) {
         width = "100%")
       
       if (!is.null(rv$is_valid)) {
-        if (rv$is_valid) 
+        if (rv$is_valid)
           out <- shiny::actionButton(
             inputId = ns("validate_select"),
             icon =  icon("circle-check"),
@@ -369,9 +400,6 @@ mod_tab_data_select_server <- function(id, rv) {
         
         N1 <- do.call(c, extract_dof(rv$fitList[rv$id], name = "area"))
         N2 <- do.call(c, extract_dof(rv$fitList[rv$id], name = "speed"))
-        
-        ifelse(sum(N1 < 5) == 1, "individual", "individuals") 
-        ifelse(sum(N2 < 5) == 1, "individual", "individuals") 
         
         add_word <- NULL
         if (any(N1 <= 5) || mean(N1) < 5) {
@@ -433,6 +461,7 @@ mod_tab_data_select_server <- function(id, rv) {
                 span("N[speed]", class = "cl-sea"),
                 "is < 5 for", sum(N2 < 5),
                 ifelse(sum(N2 < 5) == 1, "individual.", "individuals."))
+              add_ui <- TRUE
             }
             
           },
@@ -444,10 +473,10 @@ mod_tab_data_select_server <- function(id, rv) {
       ui <- NULL
       if (add_ui) {
         ui <- span(
-          class = "notes-block", 
+          class = "notes-block",
           tagList(
             fontawesome::fa("triangle-exclamation", fill = pal$dgr),
-            span("Warning:", class = "cl-dgr"), 
+            span("Warning:", class = "cl-dgr"),
             ui_N_area,
             ui_N_speed,
             "Very small effective sample sizes may lead to",
@@ -460,6 +489,318 @@ mod_tab_data_select_server <- function(id, rv) {
       return(ui)
       
     }) # end of renderUI, "selectUI_size_notes"
+    
+    ## Render population uncertainty: -------------------------------------
+    
+    output$selectUI_pop <- renderUI({
+      
+      req(rv$which_question)
+      
+      .note <- function(...) {
+        return(span(
+          class = "notes-block",
+          fontawesome::fa("circle-exclamation", fill = pal$dgr),
+          span("Note:", class = "cl-dgr"), ...))
+      }
+      
+      if (!isTRUE(rv$add_ind_var)) {
+        return(.note("Individual variation is turned off, so no",
+                     "population estimates are available."))
+      }
+      
+      if (length(rv$id) < 2) {
+        return(.note("Select more than one individual to estimate",
+                     "the variation between individuals."))
+      }
+      
+      if (is.null(rv$meanfitList) ||
+          is.null(rv$meanfitList[["All"]])) {
+        return(.note("Population estimates are not available for",
+                     "this selection."))
+      }
+      
+      if (is.null(rv$sigma) || is.null(rv$sigma[["All"]])) {
+        return(.note("Location variance could not be read from",
+                     "this selection."))
+      }
+      
+      .min_pov_sd <- 0.01
+      
+      mf <- rv$meanfitList[["All"]]
+      
+      n_ind <- length(rv$id)
+      
+      bnd <- NA
+      b <- pov_area_bounds(rv$fitList[rv$id])
+      if (!is.null(b)) bnd <- b$individuals_within[2] # 90% bound
+      
+      targets <- c("Home range" = "hr",
+                   "Speed & distance" = "ctsd")
+      targets <- targets[names(targets) %in% rv$which_question]
+      
+      if (length(targets) == 0) {
+        return(.note("No research question is selected, so there is",
+                     "nothing to summarize here."))
+      }
+      
+      panels <- lapply(seq_along(targets), function(j) {
+        
+        what <- if (targets[[j]] == "hr") "home range area" else
+          "movement speed"
+        
+        est <- if (targets[[j]] == "hr") {
+          get_expected_area(
+            sigma = rv$sigma,
+            ind_var = TRUE,
+            fit = rv$meanfitList,
+            grouped = rv$grouped,
+            groups = if (rv$grouped) rv$groups[[2]] else NULL,
+            summarized = TRUE)[["All"]]$area
+        } else {
+          get_expected_speed(
+            data = NULL, seed = NULL,
+            tau_p = rv$tau_p,
+            tau_v = rv$tau_v,
+            sigma = rv$sigma,
+            ind_var = TRUE,
+            fit = rv$meanfitList,
+            grouped = rv$grouped,
+            groups = if (rv$grouped) rv$groups[[2]] else NULL,
+            summarized = TRUE)[["All"]]
+        }
+        
+        if (length(est) != 1 || !is.finite(est) || est <= 0) {
+          
+          msg_log(
+            style = "danger",
+            message = paste0("Population mean ",
+                             msg_danger("unavailable"), ","),
+            detail = paste0("Target: ", targets[[j]], "."))
+          
+          return(tagList(
+            if (j > 1) tags$hr(),
+            .note("The mean", what, "could not be computed from",
+                  "this fit, so no population estimates are",
+                  "available for it.")))
+        }
+        
+        cov_i <- .get_cov(mf, est, target = targets[[j]])
+        pov_i <- .get_pov(mf, est, target = targets[[j]])
+        has_cov <- !is.null(cov_i)
+        
+        if (!has_cov) {
+          msg_log(
+            style = "warning",
+            message = paste0("Uncertainty around the mean ",
+                             msg_warning("not available"), ","),
+            detail = paste0("Target: ", targets[[j]],
+                            ". Required parameters are missing ",
+                            "from the fit."))
+        }
+        
+        at_bnd <- !is.null(pov_i) &&
+          is.finite(pov_i[["sd_log"]]) &&
+          pov_i[["sd_log"]] < .min_pov_sd
+        
+        si <- if (targets[[j]] == "hr") "m^2" else "meters/second"
+        u <- fix_unit(est, si, convert = TRUE)
+        
+        .disp <- function(x) {
+          return(scales::label_comma(accuracy = 0.1)(
+            u$unit %#% x))
+        }
+        unit_txt <- gsub("\\^2", "\u00b2", u$unit)
+        
+        ui_pov <- if (is.null(pov_i)) {
+          
+          span(
+            "This could not be calculated. Every simulated animal",
+            "is given the same", wrap_none(what, ","),
+            "so the design will be tuned to an average animal.",
+            "If animals do differ, the number of tags suggested",
+            "later is a",
+            wrap_none(span("minimum", class = "cl-dgr"), "."))
+          
+        } else if (at_bnd) {
+          
+          txt_bnd <- if (targets[[j]] == "hr" &&
+                         is.finite(bnd) && bnd > 1) {
+            span("Differences of up to",
+                 wrap_none(span(round(bnd, 1), "\u00d7",
+                                class = "cl-dgr"),
+                           " between individuals would still be"),
+                 "consistent with the source data.")
+            # "If these differences",
+            # "do exist, the number of tags suggested later is a",
+            # wrap_none(span("minimum", class = "cl-dgr"), "."))
+          }  else {
+            NULL
+            # span("If differences do exist,",
+            #      "the number of tags suggested later is a",
+            #      wrap_none(span("minimum", class = "cl-dgr"), "."))
+          }
+          
+          txt_other <- if (targets[[j]] == "hr") {
+            span("They do still differ in how long they take to",
+                 "cross their home range, so in how long they should",
+                 "be tracked for.")
+          } else NULL
+          
+          span(
+            "The variation in", what, "is roughly the same as the",
+            "uncertainty in each individual estimate. Once that is",
+            "accounted for, no difference between animals remains",
+            "that the data can distinguish.", br(), # txt_other, br(),
+            fontawesome::fa("circle-exclamation", fill = pal$dgr),
+            span("With only", n_ind, "individuals, this is a working",
+                 "assumption rather than a firm finding.",
+                 class = "cl-dgr"), txt_bnd)
+          
+        } else {
+          
+          span(
+            "This range represents the expected variation between",
+            "individuals. A newly tagged individual would most likely",
+            "have a", what, "between",
+            wrap_none(span(.disp(pov_i[["lci"]]), " \u2013 ",
+                           .disp(pov_i[["uci"]]), class = "cl-sea"),
+                      " ", unit_txt, ","), "approximately",
+            wrap_none(round(pov_i[["fold"]], 1), end = "\u00d7"),
+            "larger or smaller than the mean.")
+        }
+        
+        ui_cov <- if (has_cov) {
+          parBlock(
+            header = "Uncertainty around the mean",
+            value = paste(.disp(cov_i[["lci"]]), "\u2013",
+                          .disp(cov_i[["uci"]]), unit_txt),
+            subtitle = paste("from", n_ind, "individuals"))
+        } else {
+          parBlock(
+            header = "Uncertainty around the mean",
+            value = "\u2014",
+            subtitle = "not available")
+        }
+        
+        txt_cov <- if (has_cov) {
+          span(
+            "The confidence interval indicates what the source data",
+            "supports, given how many animals it contains and how",
+            "much uncertainty each individual estimate carries.",
+            "With", n_ind, "individuals, the mean could",
+            "plausibly be up to",
+            wrap_none(span(round(cov_i[["fold"]], 1),
+                           class = "cl-sea"), "\u00d7"),
+            "larger or smaller than the value shown.",
+            "This uncertainty comes from the source dataset.",
+            "It would narrow with more source individuals, but",
+            "not with more tags in the study you are planning.")
+        } else {
+          span(
+            "This could not be calculated. The mean is",
+            wrap_none(span("unaffected", class = "cl-sea"), ","),
+            "but later steps cannot show how much it might shift",
+            "with a different set of source animals.")
+        }
+        
+        has_pov <- !is.null(pov_i)
+        
+        ui_right <- if (!has_cov && !has_pov) {
+          tagList(
+            p("What this means for your design") %>%
+              tagAppendAttributes(class = 'subheader_left'),
+            p(style = "text-align: justify;",
+              span(
+                "Neither the uncertainty around the mean nor the",
+                "variation between individuals could be calculated.",
+                "The mean", what, "is",
+                wrap_none(span("unaffected", class = "cl-sea"), ","),
+                "but it will be treated as exact.",
+                "If animals do differ, the number of tags suggested",
+                "later is a",
+                wrap_none(span("minimum", class = "cl-dgr"), "."))))
+        } else {
+          tagList(
+            p("How much uncertainty remains",
+              "around the mean", wrap_none(what, "?")) %>%
+              tagAppendAttributes(class = 'subheader_left'),
+            p(style = "text-align: justify; margin-right: 30px;", txt_cov),
+            p(style = "text-align: justify; margin-top: 14px;"),
+            p("How much do individuals differ?") %>%
+              tagAppendAttributes(class = 'subheader_left'),
+            p(style = "text-align: justify; margin-right: 30px;", ui_pov))
+        }
+        
+        tagList(
+          if (j > 1) tags$hr(),
+          
+          fluidRow(
+            column(
+              width = 4, align = "center",
+              
+              parBlock(
+                header = paste("Mean", what),
+                value = paste(.disp(est), unit_txt)),
+              
+              p(style = "margin-top: 18px;"),
+              
+              ui_cov,
+              
+              p(style = "margin-top: 18px;"),
+              
+              if (is.null(pov_i)) {
+                parBlock(header = "Variation between individuals",
+                         value = "\u2014",
+                         subtitle = "not available")
+              } else if (at_bnd) {
+                parBlock(header = "Variation between individuals",
+                         value = "Not detected",
+                         subtitle = paste("with", n_ind,
+                                          "individuals"))
+              } else {
+                parBlock(
+                  header = "Variation between individuals",
+                  value = paste(.disp(pov_i[["lci"]]), "\u2013",
+                                .disp(pov_i[["uci"]]), unit_txt),
+                  subtitle = NULL)
+              }
+              
+            ), # end of column
+            
+            column(
+              width = 8,
+              
+              ui_right
+              
+            ) # end of column
+            
+          )) # end of tagList
+      })
+      
+      panels <- Filter(Negate(is.null), panels)
+      
+      if (length(panels) == 0) {
+        return(.note("Population estimates could not be computed",
+                     "from this fit. The console lists which",
+                     "parameters are missing."))
+      }
+      
+      return(tagList(
+        # fluidRow(
+        #   column(
+        #     width = 12, align = "center",
+        #     parBlock(header = "Number of individuals",
+        #              value = n_ind)),
+        #   p(style = "margin-bottom: 10px;")),
+        
+        fluidRow(
+          column(
+            width = 12, align = "center",
+            panels))
+        
+      )) # end of tagList
+      
+    }) # end of renderUI, "selectUI_pop"
     
     # ALERTS --------------------------------------------------------------
     
@@ -479,8 +820,8 @@ mod_tab_data_select_server <- function(id, rv) {
             icon("paper-plane", class = "cl-mdn"),
             span('Extract', class = "cl-mdn"),
             'buttons.'),
-          html = TRUE,
-          size = "xs"))
+            html = TRUE,
+            size = "xs"))
       }
       
     }) %>% # end of observe, then:
@@ -496,21 +837,18 @@ mod_tab_data_select_server <- function(id, rv) {
           length(input$sp_selected) != 0,
           rv$active_tab == 'data_select')
       
-      # shinyjs::hide(id = "selectBox_pars")
-      # shinyjs::hide(id = "selectBox_sizes")
-      
       out_dataset <- NULL
       reset_reactiveValues(rv) # reset rv between data tabs
-
+      
       utils::data(list = input$sp_selected, package = "ctmm")
       out_dataset <- get(input$sp_selected)
       req(out_dataset)
-
+      
       # Check if data is anonymized:
-
+      
       if (!("timestamp" %in% names(out_dataset[[1]]))) {
         out_dataset <- pseudonymize(out_dataset)
-
+        
         shinyFeedback::showToast(
           type = "success",
           title = "Data is anonymized...",
@@ -521,7 +859,7 @@ mod_tab_data_select_server <- function(id, rv) {
             closeButton = TRUE,
             preventDuplicates = TRUE,
             positionClass = "toast-bottom-right"))
-
+        
         msg_log(
           style = "success",
           message = paste0("Data pseudonymization ",
@@ -529,7 +867,7 @@ mod_tab_data_select_server <- function(id, rv) {
           detail = "Origin location and time added.")
       }
       
-      if (class(out_dataset)[1] != "list" && 
+      if (class(out_dataset)[1] != "list" &&
           class(out_dataset[[1]])[1] != "ctmm")
         out_dataset <- list(out_dataset)
       
@@ -564,7 +902,7 @@ mod_tab_data_select_server <- function(id, rv) {
       shinyjs::hide(id = "selectBox_sizes")
       
       return(out_dataset)
-
+      
     }) %>% # end of observe,
       bindEvent(input$sp_selected)
     
@@ -591,18 +929,10 @@ mod_tab_data_select_server <- function(id, rv) {
           rv$species,
           rv$datList)
       
-      # msg_log(
-      #   style = "warning",
-      #   message = paste0("Model fit ",
-      #                    msg_warning("found"), "..."))
-      
       fitList <- readRDS(
         system.file("extdata",
                     paste0(isolate(rv$species), "_fitList.rds"),
                     package = "movedesign"))
-      
-      # msg_log(paste0("...Model fit ",
-      #               msg_success("loaded"), "."))
       
       rv$fitList <- lapply(seq_along(fitList), function(x)
         fitList[[x]][[1]])
@@ -656,7 +986,7 @@ mod_tab_data_select_server <- function(id, rv) {
           
           confirmButtonText = "Dismiss",
           html = TRUE)
-
+        
       } else if ("Home range" %in% rv$which_question) {
         is_data_valid <- TRUE
         
@@ -722,11 +1052,11 @@ mod_tab_data_select_server <- function(id, rv) {
       return(is_data_valid)
       
     }) # end of reactive
-
+    
     observe({
       req(input$id_selected != "")
       req(is_valid())
-
+      
       if (length(rv$datList[input$id_selected]) == 1)
         txt_extra <- ", and the individual is " else
           txt_extra <- ", and the individuals are:\n   "
@@ -753,7 +1083,7 @@ mod_tab_data_select_server <- function(id, rv) {
       
     }) %>% # end of observe,
       bindEvent(input$validate_select)
-
+    
     # PARAMETERS ----------------------------------------------------------
     ## Extract location variance, timescales, etc.: -----------------------
     
@@ -762,7 +1092,7 @@ mod_tab_data_select_server <- function(id, rv) {
           rv$data_type == "selected",
           rv$datList, rv$fitList, rv$id, rv$is_valid)
       
-      if (("compare" %in% rv$which_meta) && 
+      if (("compare" %in% rv$which_meta) &&
           (length(rv$groups[[1]]$A) == 0 ||
            length(rv$groups[[1]]$B) == 0)) {
         
@@ -796,13 +1126,12 @@ mod_tab_data_select_server <- function(id, rv) {
         dat0 <- rv$datList[rv$id]
         fit0 <- rv$fitList[rv$id]
         
-        nm_mods <- lapply(rv$fitList, function(x) summary(x)$name)
+        nm_mods <- vapply(fit0, function(x) summary(x)$name, character(1))
         n_OUf <- sum(grepl("^OUf", nm_mods))
         
-        
-        to_filter_out <- paste0("^OU\u03A9")
-        if (any(grep(to_filter_out, unlist(nm_mods), perl = TRUE))) {
-          to_remove <- grep(to_filter_out, unlist(nm_mods), perl = TRUE)
+        to_filter_out <- "^OU\u03A9"
+        to_remove <- grep(to_filter_out, nm_mods, perl = TRUE)
+        if (length(to_remove) > 0) {
           
           msg_log(
             style = "danger",
@@ -813,10 +1142,9 @@ mod_tab_data_select_server <- function(id, rv) {
           
           fit0 <- fit0[-to_remove]
           rv$id <- rv$id[-to_remove]
-          nm_mods <- lapply(fit0, function(x) summary(x)$name)
+          nm_mods <- nm_mods[-to_remove]
         }
         
-        # to_filter <- "^IOU|^OUF|^OU(?!f)"
         if (length(rv$which_question) == 1) {
           if ("Home range" == rv$which_question) {
             msg_log(
@@ -825,15 +1153,8 @@ mod_tab_data_select_server <- function(id, rv) {
                 "Assuming ", msg_danger("range residency"), ","),
               detail = paste("Assuming all selected individuals",
                              "are range resident."))
-            # to_filter <- "^OU(?!f)|^OUF"
-          }
-          
-          if ("Speed & distance" == rv$which_question) {
-            # to_filter <- "^IOU|^OUF"
           }
         }
-        
-        # fit0 <- fit0[grep(to_filter, unlist(nm_mods), perl = TRUE)]
         
         if (length(fit0) == 0) {
           msg_log(
@@ -864,7 +1185,7 @@ mod_tab_data_select_server <- function(id, rv) {
         rv$is_isotropic <- c("All" = TRUE)
         if (rv$add_ind_var) {
           
-          fit0[sapply(fit0, is.null)] <- NULL
+          fit0[vapply(fit0, is.null, logical(1))] <- NULL
           
           seedInit <- generate_seed()
           rv$seedInit <- seedInit
@@ -882,6 +1203,18 @@ mod_tab_data_select_server <- function(id, rv) {
               message = paste0(
                 "Cannot add ", msg_danger("population variation"), ","),
               detail = "Reverting to population mean estimates only.")
+            
+            shinyFeedback::showToast(
+              type = "warning",
+              message = paste("Population variation dropped;",
+                              "using mean estimates only."),
+              .options = list(
+                timeOut = 4000,
+                extendedTimeOut = 4500,
+                progressBar = FALSE,
+                closeButton = TRUE,
+                preventDuplicates = TRUE,
+                positionClass = "toast-bottom-right"))
             
             fit0 <- rv$fitList[rv$id]
             get_meta <- ifelse(length(rv$id) == 1, FALSE, TRUE)
@@ -927,7 +1260,7 @@ mod_tab_data_select_server <- function(id, rv) {
                              "autocorrelation timescales."))
         }
         
-        rv$mu <- list(array(0, dim = 2, 
+        rv$mu <- list(array(0, dim = 2,
                             dimnames = list(c("x", "y"))))
         
         names(rv$sigma) <- c("All")
@@ -945,16 +1278,16 @@ mod_tab_data_select_server <- function(id, rv) {
           fitB <- rv$fitList[rv$groups[[1]][["B"]]]
           
           meanfitA <- tryCatch(
-            mean_seeded(fitA, seedInit) %>% 
-              suppressMessages() %>% 
-              suppressWarnings() %>% 
+            mean_seeded(fitA, seedInit) %>%
+              suppressMessages() %>%
+              suppressWarnings() %>%
               quiet(),
             error = function(e) e)
           
           meanfitB <- tryCatch(
-            mean_seeded(fitB, seedInit) %>% 
-              suppressMessages() %>% 
-              suppressWarnings() %>% 
+            mean_seeded(fitB, seedInit) %>%
+              suppressMessages() %>%
+              suppressWarnings() %>%
               quiet(),
             error = function(e) e)
           
@@ -964,7 +1297,7 @@ mod_tab_data_select_server <- function(id, rv) {
             msg_log(
               style = "danger",
               message = paste0(
-                "Extraction ", msg_danger("failed"), 
+                "Extraction ", msg_danger("failed"),
                 "for one or both groups."))
             
           } else {
@@ -982,25 +1315,27 @@ mod_tab_data_select_server <- function(id, rv) {
           ### Validate groups: --------------------------------------------
           
           fitA <- tryCatch({
-            simulate_seeded(rv$meanfitList[["A"]], rv$seed0)
+            simulate_seeded(rv$meanfitList[["A"]], seedInit)
           }, error = function(e) {
             message("A warning occurred:", conditionMessage(e), "\n")
           })
           
           fitB <- tryCatch({
-            simulate_seeded(rv$meanfitList[["B"]], rv$seed0)
+            simulate_seeded(rv$meanfitList[["B"]], seedInit + 1)
           }, error = function(e) {
             message("A warning occurred:", conditionMessage(e), "\n")
           })
           
           validate_A <- tryCatch({
-            ctmm::simulate(fitA, t = seq(0, 100, by = 1), seed = rv$seed0)
+            ctmm::simulate(fitA, t = seq(0, 100, by = 1),
+                           seed = seedInit)
           }, error = function(e) {
             return(NULL)
           })
           
           validate_B <- tryCatch({
-            ctmm::simulate(fitB, t = seq(0, 100, by = 1), seed = rv$seed0)
+            ctmm::simulate(fitB, t = seq(0, 100, by = 1),
+                           seed = seedInit + 1)
           }, error = function(e) {
             return(NULL)
           })
@@ -1029,7 +1364,7 @@ mod_tab_data_select_server <- function(id, rv) {
                 "in each", span("group", class = "cl-dgr"),
                 "(start by removing those with",
                 wrap_none(span("N < 5", class = "cl-dgr"), "),"),
-                "or chose a different", span("dataset", class = "cl-dgr"), 
+                "or chose a different", span("dataset", class = "cl-dgr"),
                 "altogether, before proceeding.")),
               html = TRUE,
               size = "xs")
@@ -1119,36 +1454,36 @@ mod_tab_data_select_server <- function(id, rv) {
           obj = fit[[x]],
           name = "sigma", meta = TRUE)[[1]]
       }))
-      names(rv$sigma) <- c("All", "A", "B") 
+      names(rv$sigma) <- c("All", "A", "B")
       
       rv$tau_p <- c(rv$tau_p, lapply(1:2, function(x) {
         extract_pars(
-          obj = fit[[x]], 
+          obj = fit[[x]],
           name = "position", meta = TRUE)[[1]]
       }))
-      names(rv$tau_p) <- c("All", "A", "B") 
-
+      names(rv$tau_p) <- c("All", "A", "B")
+      
       rv$tau_v <- c(rv$tau_v, lapply(1:2, function(x) {
         extract_pars(
-          obj = fit[[x]], 
+          obj = fit[[x]],
           name = "velocity", meta = TRUE)[[1]]
       }))
-      names(rv$tau_v) <- c("All", "A", "B") 
+      names(rv$tau_v) <- c("All", "A", "B")
       
       rv$speed <- c(rv$speed, lapply(1:2, function(x) {
         extract_pars(
           obj = fit[[x]],
           name = "speed", meta = TRUE)[[1]]
       }))
-      names(rv$speed) <- c("All", "A", "B") 
+      names(rv$speed) <- c("All", "A", "B")
       
-      rv$mu <- list(array(0, dim = 2, 
+      rv$mu <- list(array(0, dim = 2,
                           dimnames = list(c("x", "y"))),
-                    array(0, dim = 2, 
+                    array(0, dim = 2,
                           dimnames = list(c("x", "y"))),
-                    array(0, dim = 2, 
+                    array(0, dim = 2,
                           dimnames = list(c("x", "y"))))
-      names(rv$mu) <- c("All", "A", "B") 
+      names(rv$mu) <- c("All", "A", "B")
       
       rv$proceed <- NULL
       
@@ -1169,7 +1504,7 @@ mod_tab_data_select_server <- function(id, rv) {
         type = "dur")
       
       mod_blocks_server(
-        id = "selBlock_dti", 
+        id = "selBlock_dti",
         rv = rv, data = rv$datList[rv$id],
         type = "dti")
       
@@ -1181,11 +1516,8 @@ mod_tab_data_select_server <- function(id, rv) {
       req(rv$active_tab == 'data_select', rv$datList, rv$id)
       req(rv$id %in% names(rv$datList))
       
-      datList <- NULL
-      datList <- rv$datList[rv$id]
-      
       mod_blocks_server(
-        id = "selBlock_n", 
+        id = "selBlock_n",
         rv = rv, data = rv$datList[rv$id],
         type = "n",
         options = list(rightBorder = FALSE,
@@ -1199,12 +1531,12 @@ mod_tab_data_select_server <- function(id, rv) {
       req(rv$id %in% names(rv$datList))
       
       mod_blocks_server(
-        id = "selBlock_Narea", 
+        id = "selBlock_Narea",
         rv = rv, data = rv$datList[rv$id], obj = rv$fitList[rv$id],
         type = "N", name = "area")
       
       mod_blocks_server(
-        id = "selBlock_Nspeed", 
+        id = "selBlock_Nspeed",
         rv = rv, data = rv$datList[rv$id], obj = rv$fitList[rv$id],
         type = "N", name = "speed")
       

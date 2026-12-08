@@ -1503,6 +1503,23 @@ mod_tab_ctsd_server <- function(id, rv) {
             # msg_danger("speed"), "estimation in",
             n_failed, "of", length(sdList), "simulation(s)."))
         
+        # if ((length(sdList) - n_failed) < 2)
+        #   shinyalert::shinyalert(
+        #     type = "warning",
+        #     title = "Speed estimation incomplete",
+        #     text = tagList(p(
+        #       style = "text-align: justify !important;",
+        #       "Only", span(length(sdList) - n_failed, class = "cl-dgr"),
+        #       "of", length(sdList), "simulations produced valid speed",
+        #       "estimates. Meta-analyses and reports require at least",
+        #       "two. Go back to the",
+        #       icon("stopwatch", class = "cl-sea-d"),
+        #       span("Sampling design", class = "cl-sea-d"),
+        #       "tab and set a shorter",
+        #       span("sampling interval", class = "cl-dgr"), ".")),
+        #     html = TRUE, size = "s")
+      }
+      
       rv$speedDatList <- dataList
       rv$speedEst <<- rbind(rv$speedEst, out_est_df)
       rv$speedErr <<- rbind(rv$speedErr, out_err_df)

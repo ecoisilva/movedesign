@@ -99,7 +99,6 @@ mod_comp_m_ui <- function(id) {
 #' 
 #' @noRd
 mod_comp_m_server <- function(id, rv,
-                              error_threshold,
                               set_analysis = NULL) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
@@ -109,10 +108,11 @@ mod_comp_m_server <- function(id, rv,
     
     rv$m <- reactiveValues(proceed = NULL,
                            needs_fit = NULL,
+                           history = NULL,
                            tmpList = NULL)
     
     observeEvent(input$error_threshold, {
-      rv$error_threshold <- input$error_threshold/100
+      rv$error_threshold <- input$error_threshold / 100
     }, priority = 1, ignoreInit = TRUE)
     
     observe({
@@ -134,7 +134,10 @@ mod_comp_m_server <- function(id, rv,
       bindCache(c(rv$tau_p,
                   rv$tau_v,
                   rv$dur,
-                  rv$dti))
+                  rv$dti,
+                  length(rv$simList),
+                  rv$error,
+                  rv$parallel))
     
     # DYNAMIC UI ELEMENTS -------------------------------------------------
     ## Hide elements at start: --------------------------------------------
@@ -228,19 +231,6 @@ mod_comp_m_server <- function(id, rv,
           maximumValue = 100,
           wheelStep = wheel_step))
       
-      # if (rv$which_m == "get_m") {
-      #   shinyWidgets::updateAutonumericInput(
-      #     session = session,
-      #     inputId = "nsims_max",
-      #     label = "Number of tags (maximum):",
-      #     value = set_value,
-      #     options = list(
-      #       decimalPlaces = 0,
-      #       minimumValue = 1,
-      #       maximumValue = 100,
-      #       wheelStep = wheel_step))
-      # }
-      
     }) %>% # end of observe,
       bindEvent(rv$active_tab)
     
@@ -260,15 +250,6 @@ mod_comp_m_server <- function(id, rv,
     }) # end of observe
     
     ## Render number of simulations: --------------------------------------
-    
-    # output$nsims_total <- renderText({
-    #   req(input$nsims)
-    #
-    #   m <- 1 + input$nsims
-    #   if (!is.null(rv$simList)) m <- length(rv$simList) + input$nsims
-    #   return(m)
-    #
-    # }) # end of renderText, "nsims_total"
     
     observe({
       req(rv$which_m)
@@ -320,11 +301,11 @@ mod_comp_m_server <- function(id, rv,
       if (rv$set_analysis == "hr") {
         var <- "home range area"
         txt_diff <- c("smaller", "larger")
-      }
-      
-      if (set_analysis == "ctsd") {
+      } else if (rv$set_analysis == "ctsd") {
         var <- "speed"
         txt_diff <- c("slower", "faster")
+      } else {
+        return(NULL)
       }
       
       if (ratio == 1) {
@@ -337,7 +318,7 @@ mod_comp_m_server <- function(id, rv,
           "% ", txt_diff[[1]], " than Group B's.")
       } else if (ratio > 1) {
         out_txt <- paste0(
-          "Group A's ", var, " area should be ",
+          "Group A's ", var, " should be ",
           round(abs(100 - ratio * 100), 1),
           "% ", txt_diff[[2]], " than Group B's.")
       }
@@ -353,8 +334,9 @@ mod_comp_m_server <- function(id, rv,
       req(input$nsims, "compare" %in% rv$which_meta)
       req(input$nsims > 1)
       
-      if (input$nsims == 2) return("1 tag per group")
-      else return(paste(input$nsims / 2, "tags per group"))
+      m_each <- floor(input$nsims / 2)
+      return(paste(m_each, ifelse(m_each == 1, "tag", "tags"),
+                   "per group"))
       
     }) %>% # end of renderText, "txt_m_groups",
       bindEvent(input$nsims)
@@ -394,7 +376,7 @@ mod_comp_m_server <- function(id, rv,
       shinyWidgets::sliderTextInput(
         inputId = ns("nsims_iter"),
         label = paste0("Check convergence every ", v, " tags:"),
-        choices = seq(2, max(2, round(rv$n_sims/2, 0)), by = 2),
+        choices = seq(2, max(2, round(rv$n_sims / 2, 0)), by = 2),
         selected = v)
       
     }) # end of renderUI
@@ -424,19 +406,18 @@ mod_comp_m_server <- function(id, rv,
       if (rv$data_type != "simulated") req(rv$fitList)
       else req(rv$modList)
       
-      if ("compare" %in% rv$which_meta) req((rv$n_sims - 2) > 0) 
+      if ("compare" %in% rv$which_meta) req((rv$n_sims - 2) > 0)
       else req((rv$n_sims - 1) > 0)
       
       rv$m$needs_fit <- FALSE
-      has_groups <- rv$grouped
       
       start <- Sys.time()
       tmpList <- list()
       
-      num_sims <- input$nsims - length(rv$simList)
-      if (rv$grouped) num_sims <- num_sims / 2
+      m_available <- input$nsims - length(rv$simList)
+      if (rv$grouped) m_available <- floor(m_available / 2)
       
-      if (length(num_sims) == 0 || num_sims == 0) {
+      if (length(m_available) == 0 || m_available == 0) {
         shinybusy::remove_modal_spinner()
         
         # If more simulations are requested for both questions
@@ -450,8 +431,8 @@ mod_comp_m_server <- function(id, rv,
           }
       }
       
-      req(length(num_sims) > 0)
-      req(num_sims > 0)
+      req(length(m_available) > 0)
+      req(m_available > 0)
       if (rv$which_meta == "compare") req(rv$groups)
       if (rv$add_ind_var) req(rv$meanfitList)
       
@@ -469,7 +450,7 @@ mod_comp_m_server <- function(id, rv,
       
       shinyFeedback::showToast(
         type = "info",
-        message = paste0("Simulating ", input$n_sims, "datasets..."),
+        message = paste0("Simulating ", rv$n_sims, " datasets..."),
         .options = list(
           progressBar = FALSE,
           closeButton = TRUE,
@@ -483,7 +464,7 @@ mod_comp_m_server <- function(id, rv,
                          msg_warning("in progress"), "..."))
       
       tmpnames_new <- list()
-      for (i in seq_len(num_sims)) {
+      for (i in seq_len(m_available)) {
         
         rv$seed0 <- generate_seed(rv$seedList)
         simList <- simulating_data(rv, rv$seed0)
@@ -578,7 +559,7 @@ mod_comp_m_server <- function(id, rv,
           rv$seedList <- c(rv$seedList, rv$seed0, rv$seed0 + 1)
           names(rv$simList) <- c(tmpnames, rv$seed0, rv$seed0 + 1)
         } else {
-          tmpList[[i]] <- simList[[1]] 
+          tmpList[[i]] <- simList[[1]]
           tmpnames_new[[i]] <- names(simList)
           tmpnames <- names(rv$simList)
           
@@ -629,7 +610,7 @@ mod_comp_m_server <- function(id, rv,
           rv$datList,
           rv$simList,
           rv$simfitList,
-          rv$dur, 
+          rv$dur,
           rv$dti,
           rv$dev$is_valid,
           rv$m$needs_fit)
@@ -640,7 +621,6 @@ mod_comp_m_server <- function(id, rv,
       loading_modal("Calculating run time")
       expt <- estimating_time()
       
-      x <- NULL
       confirm_time <- NULL
       if ((as.numeric(expt$max) %#% expt$unit) > 900) {
         
@@ -672,10 +652,10 @@ mod_comp_m_server <- function(id, rv,
       req(confirm_time)
       
       start <- Sys.time()
-      num_sims <- length(rv$tmpList)
+      m_available <- length(rv$tmpList)
       loading_modal("Selecting movement model", type = "fit",
                     exp_time = rv$expt,
-                    n = num_sims,
+                    n = m_available,
                     parallel = rv$parallel)
       
       simList <- rv$tmpList
@@ -694,7 +674,7 @@ mod_comp_m_server <- function(id, rv,
         
         msg_log(
           style = "warning",
-          message = paste0("Model selection for ", num_sims,
+          message = paste0("Model selection for ", m_available,
                            " simulation(s) (out of ", rv$n_sims, ") ",
                            msg_warning("in progress"), ","),
           detail = "This may take a while...")
@@ -713,12 +693,11 @@ mod_comp_m_server <- function(id, rv,
         rv$dev$N1 <- c(rv$dev$N1, extract_dof(simfitList, "area"))
         rv$dev$N2 <- c(rv$dev$N2, extract_dof(simfitList, "speed"))
         
-        m <- length(rv$simfitList)
         rv$simfitList <- c(rv$simfitList, simfitList)
         names(rv$simfitList) <- names(rv$simList)
         
         lapply(seq_along(simList), function(x) {
-          nm <- names(rv$simList)[[(rv$n_sims - num_sims) + x]]
+          nm <- names(rv$simList)[[(rv$n_sims - m_available) + x]]
           
           group <- 1
           if (rv$grouped) {
@@ -726,7 +705,7 @@ mod_comp_m_server <- function(id, rv,
           }
           
           pars <- .get_ind_pars(
-            rv, group, rv$seedList[[(rv$n_sims - num_sims) + x]])
+            rv, group, rv$seedList[[(rv$n_sims - m_available) + x]])
           tau_p <- pars$tau_p
           tau_v <- pars$tau_v
           sigma <- pars$sigma
@@ -749,7 +728,7 @@ mod_comp_m_server <- function(id, rv,
         for (i in seq_along(simList)) {
           msg_log(
             style = "warning",
-            message = paste0("Model fit for sim no. ", num_sims + 1,
+            message = paste0("Model fit for sim no. ", i,
                              " ", msg_warning("in progress"), ","),
             detail = "Please wait for model selection to finish:")
           
@@ -761,7 +740,7 @@ mod_comp_m_server <- function(id, rv,
           rv$dev$N1 <- c(rv$dev$N1, extract_dof(fit, "area"))
           rv$dev$N2 <- c(rv$dev$N2, extract_dof(fit, "speed"))
           
-          nm <- names(rv$simList)[[(rv$n_sims - num_sims) + i]]
+          nm <- names(rv$simList)[[(rv$n_sims - m_available) + i]]
           
           group <- 1
           if (rv$grouped) {
@@ -769,7 +748,7 @@ mod_comp_m_server <- function(id, rv,
           }
           
           pars <- .get_ind_pars(
-            rv, group, rv$seedList[[(rv$n_sims - num_sims) + x]])
+            rv, group, rv$seedList[[(rv$n_sims - m_available) + i]])
           tau_p <- pars$tau_p
           tau_v <- pars$tau_v
           sigma <- pars$sigma
@@ -779,8 +758,8 @@ mod_comp_m_server <- function(id, rv,
             .build_tbl(
               device = rv$device_type,
               group = if (rv$grouped) group else NA,
-              data = simList[[i]], 
-              seed = rv$seedList[[(rv$n_sims - num_sims) + i]],
+              data = simList[[i]],
+              seed = rv$seedList[[(rv$n_sims - m_available) + i]],
               obj = fit,
               tau_p = tau_p,
               tau_v = tau_v,
@@ -788,7 +767,7 @@ mod_comp_m_server <- function(id, rv,
           
           msg_log(
             style = "warning",
-            message = paste0("Model fit for sim no. ", i + 1, " ",
+            message = paste0("Model fit for sim no. ", i, " ",
                              msg_success("completed"), "..."),
             run_time = time_i)
         }
@@ -798,7 +777,7 @@ mod_comp_m_server <- function(id, rv,
       fit_time <- difftime(Sys.time(), start, units = "secs")
       msg_log(
         style = 'success',
-        message = paste0("Model selection for ", num_sims,
+        message = paste0("Model selection for ", m_available,
                          " simulation(s) ",
                          msg_success("completed"), "."),
         run_time = fit_time)
@@ -835,18 +814,23 @@ mod_comp_m_server <- function(id, rv,
           rv$simList,
           input$error_threshold)
       
-      if (rv$data_type != "simulated") 
+      if (rv$data_type != "simulated")
         req(rv$fitList) else req(rv$modList)
       
-      if ("compare" %in% rv$which_meta) 
-        req((rv$n_sims - 2) > 0) else req((rv$n_sims - 1) > 0)
+      mode_compare <- "compare" %in% rv$which_meta
+      mode_mean <- "mean" %in% rv$which_meta
+      req(rv$n_sims - (if (mode_compare) 2 else 1) > 0)
       
       out_meta <- outList <- NULL
-      n <- est <- error_sd <- groups <- NULL
       
-      num_sims <- length(rv$simList)
-      seq_for <- (num_sims + 1):rv$n_sims
+      n_tags <- if (is.null(rv$n_tags)) 0 else rv$n_tags
+      m_max <- input$nsims_max
       rv$m$needs_fit <- FALSE
+      req(m_max > 0)
+      
+      q_map <- c("Home range" = "hr", "Speed & distance" = "ctsd")
+      q_targets <- unname(q_map[intersect(
+        names(q_map), rv$which_question)])
       
       shinybusy::show_modal_spinner(
         spin = "fading-circle",
@@ -856,130 +840,126 @@ mod_comp_m_server <- function(id, rv,
           span("Simulating multiple", style = "color: #797979;"),
           wrap_none(span("datasets", class = "cl-sea"),
                     span("...", style = "color: #797979;")))))
-      
-      shinyFeedback::showToast(
-        type = "info",
-        message = paste0("Simulating multiple datasets..."),
-        .options = list(
-          progressBar = FALSE,
-          closeButton = TRUE,
-          preventDuplicates = TRUE,
-          positionClass = "toast-bottom-right"))
-      
-      m_max <- input$nsims_max
-      m_available <- length(rv$simList)
-      
-      if (m_max == 0) {
-        msg_log(
-          style = "error",
-          message = paste0(
-            "Simulations are already  ", msg_danger("available"), ","),
-          detail = "Restart from sampling design tab.")
-        
-        shinybusy::remove_modal_spinner()  
-      }
-      req(m_max > 0)
+      on.exit(shinybusy::remove_modal_spinner(), add = TRUE)
       
       msg_log(
         style = "warning",
         message = paste0("Simulations ",
                          msg_warning("in progress"), "..."))
       
-      # Initialize values:
+      # Initialize:
       
       trace <- TRUE
-      error_threshold <- input$error_threshold / 100
-      has_groups <- rv$grouped
+      start_time <- Sys.time()
+      iter_step <- input$nsims_iter %||% 2
       
-      m_seq <- 1
-      iter_step <- ifelse(
-        is.null(input$nsims_iter), 2, input$nsims_iter)
+      error_threshold <- input$error_threshold / 100
+      precision_width <- 2 * error_threshold
+      
+      min_reps <- 5
+      m_min <- 5L
+      n_pass_required <- 2
+      
+      toast_opts <- list(
+        progressBar = FALSE,
+        closeButton = TRUE,
+        preventDuplicates = TRUE,
+        positionClass = "toast-bottom-right")
+      
       m_seq <- .get_sequence(seq_len(m_max),
                              .step = iter_step,
                              .max_m = m_max,
                              .automate_seq = TRUE,
-                             grouped = has_groups)
+                             grouped = rv$grouped)
+      m_seq_new <- m_seq[m_seq > n_tags]
       
-      start_time <- Sys.time()
+      if (length(m_seq_new) == 0) {
+        msg_log(
+          style = "error",
+          message = paste0(
+            "Maximum number of tags already ",
+            msg_danger("reached"), ","),
+          detail = paste0("Currently at ", n_tags, " tag(s). ",
+                          "Increase the maximum to continue."))
+        shinybusy::remove_modal_spinner()
+        return(NULL)
+      }
       
-      history <- data.frame(
-        m = rep(NA_real_, length(m_seq)),
-        err = rep(NA_real_, length(m_seq)),
-        error_ok = rep(NA, length(m_seq)),
-        all_error_ok = rep(NA, length(m_seq)),
-        is_stable = rep(NA, length(m_seq)),
-        has_converged = rep(NA, length(m_seq)),
-        lci_within = rep(NA, length(m_seq)),
-        uci_within = rep(NA, length(m_seq)),
-        overlaps_with_zero = rep(NA, length(m_seq)))
+      m_each <- if (rv$grouped) m_seq_new / 2 else m_seq_new
       
-      replicate_dt <- data.frame(
-        set = integer(0),
-        rep = integer(0),
-        seed = numeric(0))
+      if (any(m_each >= m_min)) {
+        m_seq_new <- m_seq_new[m_each >= m_min]
+      } else {
+        msg_log(
+          style = "error",
+          message = paste0("Every candidate below ", m_min, " tag(s)",
+                           if (rv$grouped) " per group" else "", " ",
+                           msg_danger("cannot be evaluated"), ","),
+          detail = paste0("Increase the maximum number of tags to ",
+                          "continue."))
+        shinybusy::remove_modal_spinner()
+        return(NULL)
+      }
+      
+      # Convergence loop:
       
       broke <- FALSE
-      for (i in seq_along(m_seq)) {
+      replicate_rows <- list()
+      history_rows <- list()
+      n_pass_streak <- 0
+      m_first_pass <- NA
+      m_last_fail <- NA
+      
+      for (i in seq_along(m_seq_new)) {
         
         start_set <- Sys.time()
-        m_current <- m_seq[[i]]
+        m_current <- m_seq_new[[i]]
+        set_label <- paste0("Set ", i, " out of ", length(m_seq_new))
         
-        if (trace) shinyFeedback::showToast(
-          type = "info",
-          message = paste0("Set ", i, 
-                           " out of ", length(m_seq), "..."),
-          .options = list(
-            progressBar = FALSE,
-            closeButton = TRUE,
-            preventDuplicates = TRUE,
-            positionClass = "toast-bottom-right"))
-        
-        if (trace) msg_log(
-          style = "warning",
-          message = paste0("Set ", i,
-                           " out of ", length(m_seq), " ",
-                           msg_warning("in progress"), ","),
-          detail = "or until outputs are stable and within threshold.")
+        if (trace) {
+          
+          shinyFeedback::showToast(
+            type = "info",
+            message = paste0(set_label, "..."),
+            .options = toast_opts)
+          
+          msg_log(
+            style = "warning",
+            message = paste0(set_label, " ",
+                             msg_warning("in progress"), ","),
+            detail = "or until outputs are stable and within threshold.")
+        }
         
         for (rep in seq_len(rv$n_replicates)) {
           
           init_m <- NULL
+          n_seed <- if (rv$grouped) 2 else 1
           
-          if (rep == 1 && !has_groups && length(rv$simList) == 1) {
-            init_m <- m_seq[[i]] - length(rv$simList)
-          }
-          if (rep == 1 && has_groups && length(rv$simList) == 2) {
-            if (m_seq[[i]] == 2) next
-            init_m <- iter_step / (length(rv$simList))
-            if (init_m == 0) next
+          if (rep == 1 && length(rv$simList) <= n_seed) {
+            init_m <- m_current - length(rv$simList)
+            if (rv$grouped) init_m <- init_m / 2
+            if (init_m <= 0) next
           }
           
           if (trace) writeLines(paste0(
-            crayon::yellow("\u2015\u2015\u2015\u2015\u2015\u2015"),
-            " Replication ", crayon::yellow(rep), " out of ",
-            crayon::yellow(rv$n_replicates)))
+            crayon::yellow(strrep("\u2015", 6)),
+            " Replicate ", crayon::yellow(rep),
+            " out of ", crayon::yellow(rv$n_replicates)))
           
-          if ((i == 1 && m_seq[[i]] == 2) |
-              (i == 1 && m_seq[[i]] == 3)) {
-            .md_add_m(rv,
-                      m = m_seq[[i]],
-                      init_m = init_m,
-                      has_groups = has_groups,
-                      trace = TRUE)
-          } else {
-            .md_add_m(rv,
-                      m = iter_step,
-                      init_m = init_m,
-                      has_groups = has_groups,
-                      trace = TRUE)
+          seeds_before <- unlist(rv$seedList)
+          
+          .md_add_m(rv,
+                    m = if (i == 1 && m_current %in% c(2, 3))
+                      m_current else iter_step,
+                    init_m = init_m,
+                    has_groups = rv$grouped,
+                    trace = TRUE)
+          
+          new_seeds <- setdiff(unlist(rv$seedList), seeds_before)
+          if (length(new_seeds) > 0) {
+            replicate_rows[[length(replicate_rows) + 1]] <- data.frame(
+              set = m_current, rep = rep, seed = new_seeds)
           }
-          
-          replicate_dt <- rbind(
-            replicate_dt,
-            data.frame(set = m_current,
-                       rep = rep,
-                       seed = tail(unlist(rv$seedList),
-                                   iter_step)))
           
           .msg_time(start_set, "Elapsed time: ")
           
@@ -990,499 +970,163 @@ mod_comp_m_server <- function(id, rv,
         dt_meta <- suppressWarnings(
           run_meta_resamples(rv,
                              set_target = rv$set_target,
-                             subpop = has_groups,
+                             subpop = rv$grouped,
                              randomize = TRUE,
                              max_draws = 30,
-                             .m = m_seq[i],
+                             .m = m_current,
                              .only_max_m = TRUE))
         
-        if (has_groups) {
-          data <- dt_meta[dt_meta$group != "All", ]
-        } else {
-          data <- dt_meta[dt_meta$group == "All", ]
-        }
+        # Compute study design diagnostics:
         
-        # Compute convergence diagnostics:
+        dt_keep <- .keep_groups(dt_meta, rv$grouped)
         
-        .n_converge <- rv$n_replicates - 1
-        .tol <- 0.05
+        tbl_n <- table(
+          interaction(dt_keep$type, dt_keep$group, drop = TRUE))
+        .n_per_target <- if (length(tbl_n) > 0) min(tbl_n) else 0L
         
-        diag <- data %>%
-          dplyr::arrange(.data$type, 
-                         .data$group,
-                         .data$sample) %>%
+        .spread <- if (.n_per_target >= 50L) "quantile" else "sd"
+        
+        diag <- dt_keep %>%
           dplyr::group_by(.data$type, .data$group) %>%
-          dplyr::mutate(
-            cummean = cumsum(.data[["error"]]) /
-              dplyr::row_number()) %>%
-          dplyr::mutate(
-            delta_cummean = abs(.data$cummean - 
-                                  dplyr::last(.data$cummean))) %>%
-          dplyr::summarise(
-            n_steps = length(.data$cummean),
-            has_enough_reps = .data$n_steps >= .n_converge,
-            deltas = list(.data$delta_cummean),
-            recent_cummean = list(tail(
-              .data$delta_cummean, .n_converge)),
-            recent_deltas = if (.data$has_enough_reps)
-              list(tail(
-                .data$delta_cummean, .n_converge)) else list(NA),
-            is_stable = if (.data$has_enough_reps)
-              all(abs(unlist(.data$recent_deltas)) < .tol) else FALSE,
-            is_within_threshold = .data$has_enough_reps & {
-              w <- unlist(.data$recent_cummean)
-              ok <- abs(tail(w, 1)) <= error_threshold
-              streak_n <- ceiling(.n_converge * 0.6)
-              streak_ok <- all(abs(
-                tail(w, streak_n)) <= error_threshold)
-              ok & streak_ok
-            },
-            idx_stable_start = .find_stable(
-              .data$delta_cummean, .tol, .n_converge),
-            .groups = "drop") %>%
-          dplyr::mutate(
-            has_converged = .data$n_steps >= 5 &
-              .data$is_stable &
-              .data$is_within_threshold) %>%
+          dplyr::group_modify(
+            ~ .md_diagnostics(
+              x = .x$error,
+              error_threshold = error_threshold,
+              precision_width = precision_width,
+              n_min = min_reps,
+              spread = .spread,
+              m = m_current)) %>%
+          dplyr::ungroup() %>%
           dplyr::arrange(dplyr::desc(.data$type))
         
-        diag$is_stable
-        diag$is_within_threshold
-        diag$has_converged
+        diag$verdict <- vapply(
+          seq_len(nrow(diag)),
+          function(k) .md_verdict(diag[k, ]),
+          character(1))
         
-        dt_means <- .summarize_error(dt_meta, conf_level = 0.95,
-                                     error_threshold = error_threshold)
+        diag$n_needed <- vapply(
+          seq_len(nrow(diag)),
+          function(k) .md_required_n(
+            err_mean = diag$err_mean[k],
+            err_sd = diag$err_sd[k],
+            error_threshold = error_threshold,
+            conf = 0.95),
+          integer(1))
         
-        if (has_groups) {
-          dt_means <- dt_means[dt_means$group != "All", ]
-        } else {
-          dt_means <- dt_means[dt_means$group == "All", ]
+        if (any(diag$n_reps < min_reps)) {
+          msg_log(
+            style = "warning",
+            message = paste0("Fewer than ", min_reps, " replicates: ",
+                             msg_warning("spread poorly estimated"),
+                             ","),
+            detail = "Diagnostics are provisional at this set.")
         }
         
-        all_broke_when <- dt_means %>%
-          dplyr::mutate(m = as.numeric(as.character(.data$m))) %>%
-          dplyr::inner_join(
-            data %>%
-              dplyr::mutate(m = as.numeric(as.character(.data$m))) %>%
-              dplyr::group_by(.data$type, .data$group, .data$m) %>%
-              dplyr::summarize(
-                all_within_threshold = all(
-                  abs(.data$error) <= error_threshold),
-                .groups = "drop"),
-            by = c("type", "group", "m")) %>%
-          dplyr::filter(.data$overlaps == TRUE,
-                        .data$all_within_threshold == TRUE) %>%
+        dt_means <- .summarize_error(
+          dt_meta, conf_level = 0.95,
+          error_threshold = error_threshold) %>%
+          .keep_groups(rv$grouped)
+        
+        out_error <- dt_means %>%
           dplyr::filter(.data$type == rv$set_target) %>%
-          dplyr::ungroup()
+          dplyr::slice_max(.data$m, with_ties = FALSE)
         
-        broke_when <- dt_means %>%
-          dplyr::filter(abs(.data$error) <= error_threshold) %>%
-          dplyr::arrange(.data$m, .by_group = TRUE) %>%
-          dplyr::filter(.data$type == rv$set_target) %>%
-          dplyr::ungroup()
-        
-        error <- dt_means %>%
-          dplyr::filter(.data$type == rv$set_target) %>%
-          .summarize_error(error_threshold = error_threshold) %>%
-          dplyr::slice_max(.data$m) %>%
-          dplyr::pull(.data$error)
-        
-        error_ok <- max(abs(error)) <= error_threshold
-        all_error_ok <- !all(is.na(all_broke_when$m))
-        if (length(all_error_ok) == 0) all_error_ok <- FALSE
-        
-        history$m[i] <- m_current
-        history$err[i] <- error[which.max(abs(error))]
-        history$error_ok[i] <- error_ok
-        history$all_error_ok[i] <- all_error_ok
-        history$is_stable[i] <- all(diag$is_stable)
-        history$has_converged[i] <- all(diag$has_converged)
+        error_ok <- nrow(diag) > 0 &&
+          !any(diag$verdict %in% c("inaccurate", "uncovered"))
         
         if (trace) {
-          if (!has_groups) {
-            message(paste(
-              .color("\u2015\u2015\u2015", error_ok),
-              "Current sampled population:", 
-              .color(m_current, error_ok),
-              "individual(s)"))
-          } else {
-            message(paste(
-              .color("\u2015\u2015\u2015", error_ok),
-              "Current sampled population:", 
-              .color(m_current, error_ok),
-              "individual(s) per group"))
-          }
           
-          .format_error_ci <- function(x, threshold) {
-            sprintf(
-              "%s [%s, %s%%]",
-              .color_error(x$error, threshold),
-              round(x$pred_lci * 100, 1),
-              round(x$pred_uci * 100, 1))
-          }
-          
-          out_error <- dt_means %>%
-            dplyr::filter(.data$type == rv$set_target) %>%
-            dplyr::slice_max(.data$m) %>%
-            dplyr::select(.data$error, .data$pred_lci, .data$pred_uci)
-          
-          if (has_groups) {
-            message(paste(
-              .color("\u2015\u2015\u2015", error_ok),
-              "Current mean relative error for group A:",
-              .format_error_ci(
-                dplyr::slice(out_error, 1), error_threshold)
-            ))
-            
-            message(paste(
-              .color("\u2015\u2015\u2015", error_ok),
-              "Current mean relative error for group B:",
-              .format_error_ci(
-                dplyr::slice(out_error, 2), error_threshold)
-            ))
-            
-          } else {
-            message(paste(
-              .color("\u2015\u2015\u2015", error_ok),
-              "Current mean relative error:",
-              .format_error_ci(out_error, error_threshold)
-            ))
-          }
+          msg_log(
+            style = "warning",
+            message = paste0(
+              "Estimation for set no. ", i, " ",
+              msg_success("completed"), "..."),
+            run_time = difftime(Sys.time(), start_set, units = "secs"))
         }
-        
-        if (trace) msg_log(
-          style = 'warning',
-          message = paste0("Estimation for set no. ", i, " ",
-                           msg_success("completed"), "..."),
-          run_time = difftime(Sys.time(), start_set, units = "secs"))
         
         shinyFeedback::showToast(
           type = "success",
-          message = paste0("Set ", i, " out of ",
-                           length(m_seq), " completed."),
-          .options = list(
-            progressBar = FALSE,
-            closeButton = TRUE,
-            preventDuplicates = TRUE,
-            positionClass = "toast-bottom-right"))
+          message = paste0(set_label, " completed."),
+          .options = toast_opts)
         
         # Break conditions:
         
-        if (rv$which_meta == "mean") {
+        flags <- if (mode_mean || mode_compare) {
+          .ci_flags(dt_means,
+                    rv$set_target,
+                    mode_compare, error_threshold)
+        } else {
+          c(lci_within = NA, uci_within = NA, overlaps_zero = NA)
+        }
+        
+        err <- out_error$error
+        history_rows[[i]] <- data.frame(
+          m = m_current,
+          err = if (length(err) > 0) {
+            err[which.max(abs(err))]
+          } else {
+            NA_real_
+          },
+          is_accurate = error_ok,
+          verdict = paste(unique(diag$verdict), collapse = ", "),
+          is_stable = nrow(diag) > 0 && all(diag$is_stable),
+          is_sufficient = nrow(diag) > 0 &&
+            all(diag$verdict == "sufficient"),
+          as.list(flags))
+        
+        if (mode_mean || mode_compare) {
           
-          dt_ci <- dt_means %>%
-            dplyr::filter(.data$type == rv$set_target) %>%
-            dplyr::filter(.data$group == "All") %>%
-            dplyr::mutate(
-              lci_within = .data$pred_lci >= -error_threshold,
-              uci_within = .data$pred_uci <= error_threshold,
-              overlaps_zero = .data$pred_lci <= 0 &
-                .data$pred_uci >= 0) %>%
-            dplyr::select("type", "group", "m",
-                          "error", "error_lci", "error_uci",
-                          "lci_within",
-                          "uci_within",
-                          "overlaps_zero")
+          passes <- nrow(diag) > 0 &&
+            all(diag$is_stable) &&
+            all(diag$verdict == "sufficient")
           
-          history$lci_within[i] <- dt_ci$lci_within
-          history$uci_within[i] <- dt_ci$uci_within
-          history$overlaps_with_zero[i] <- dt_ci$overlaps_zero
-          
-          if (error_ok && all_error_ok && diag$has_converged) {
-            if (dt_ci$lci_within && dt_ci$uci_within) {
-              writeLines(c(paste0(
-                crayon::cyan("\u2015\u2015\u2015"),
-                crayon::cyan(
-                  " Convergence reached. "),
-                "Stopping loop early at m = ",
-                crayon::cyan(m_current), ".")))
-              rv$n_tags_current <- m_current
-              broke <- TRUE
-              break
-            }
+          if (passes && mode_compare) {
+            out_meta <- tryCatch(
+              .build_meta_objects(
+                rv,
+                set_target = rv$set_target,
+                subpop = rv$grouped,
+                trace = FALSE)[["outList"]],
+              error = function(e) NULL)
+            passes <- .compare_passes(rv, dt_meta, out_meta)
           }
           
-        } # end of if (rv$which_meta == "mean")
-        
-        if (rv$which_meta == "compare") {
-          
-          dt_ci <- dt_means %>%
-            dplyr::filter(.data$type == rv$set_target) %>%
-            dplyr::filter(.data$group != "All") %>%
-            dplyr::mutate(
-              lci_within = .data$pred_lci >= -error_threshold,
-              uci_within = .data$pred_uci <= error_threshold,
-              overlaps_zero = .data$pred_lci <= 0 &
-                .data$pred_uci >= 0) %>%
-            dplyr::select("type", "group", "m",
-                          "error", "error_lci", "error_uci",
-                          "lci_within",
-                          "uci_within",
-                          "overlaps_zero")
-          
-          history$lci_within[i] <- dt_ci$lci_within[
-            which.max(abs(dt_ci$lci_within))]
-          history$uci_within[i] <- dt_ci$uci_within[
-            which.max(abs(dt_ci$uci_within))]
-          history$overlaps_with_zero[i] <- all(dt_ci$overlaps_zero)
-          
-          cov <- Inf
-          if (all(error_ok) && all(all_error_ok) &&
-              all(diag$has_converged)) {
-            
-            cov_list <- lapply(rv$set_target, function(target) {
-              
-              tmp_dt_meta <- dplyr::filter(dt_meta, .data$type == target)
-              if (!is.na(tmp_dt_meta[nrow(tmp_dt_meta), ]$est)) {
-                cov <- out_meta[[target]][["All"]]$meta[
-                  grep("CoV", rownames(
-                    out_meta[[target]][["All"]]$meta)), 2][[2]]
-                return(cov)
-              }
-              
-              return(NULL)
-              
-            }) # end of lapply
-            
-            overlaps_with_truth <- FALSE
-            if (!is.null(out_meta[[rv$set_target]][["groups"]])) {
-              
-              meta_truth <- rv$metaList_groups[[1]][[rv$set_target]]
-              overlaps_with_truth <- dplyr::between(
-                .get_ratios(out_meta[[rv$set_target]][["groups"]])$est,
-                .get_ratios(meta_truth)$lci, 
-                .get_ratios(meta_truth)$uci)
-            }
-            
-            cov <- cov_list[[rv$set_target]]
-            
-            # if cov -> infinity,
-            # still sensitive to small changes in the mean.
-            if (!is.infinite(cov) && overlaps_with_truth) {
-              writeLines(c(paste0(
-                crayon::cyan("\u2015\u2015\u2015"),
-                crayon::cyan(
-                  " Convergence reached. "),
-                "Stopping loop early at m = ",
-                crayon::cyan(m_current), ".")))
-              rv$n_tags_current <- m_current
-              broke <- TRUE
-              break
-            }
+          if (passes) {
+            n_pass_streak <- n_pass_streak + 1
+            if (is.na(m_first_pass)) m_first_pass <- m_current
+          } else {
+            n_pass_streak <- 0
+            m_first_pass <- NA_real_
+            m_last_fail <- m_current
           }
           
-        } # end of if (rv$which_meta == "compare")
-        
-      } # end of while()
+          if (n_pass_streak >= n_pass_required) {
+            writeLines(paste0(
+              crayon::cyan("\u2015\u2015\u2015 Criteria met. "),
+              "Stopping loop at m = ", crayon::cyan(m_current), "."))
+            rv$n_tags_current <- m_first_pass
+            broke <- TRUE
+            break
+          }
+        }
+      }
       
-      truthList_inds <- .get_expected_values(
+      rv$m$history <- do.call(rbind, history_rows)
+      
+      replicate_dt <- if (length(replicate_rows) > 0) {
+        do.call(rbind, replicate_rows)
+      } else {
+        data.frame(set = integer(0), rep = integer(0), seed = numeric(0))
+      }
+      
+      truth_inds <- .get_expected_values(
         rv, rv$set_target, summarized = FALSE)
+      if ("hr" %in% q_targets)
+        rv$truth$hr <- truth_inds[[rv$set_target]]
+      if ("ctsd" %in% q_targets)
+        rv$truth$ctsd <- truth_inds[[rv$set_target]]
       
-      if ("Home range" %in% rv$which_question) {
-        rv$truth$hr <- truthList_inds[[rv$set_target]]
-      }
-      
-      if ("Speed & distance" %in% rv$which_question) {
-        rv$truth$ctsd <- truthList_inds[[rv$set_target]]
-      }
-      
-      rv$dev$n <- lapply(seq_along(rv$simList), function(x)
-        nrow(rv$simList[[x]]))
-      
-      seq_for <- seq_for[seq_for <= length(rv$simfitList)]
-      for (i in seq_for) {
-        
-        N1 <- N2 <- NULL
-        nm <- names(rv$simList)[[i]]
-        seed <- as.character(nm)
-        
-        group <- 1
-        if (has_groups) group <- ifelse(
-          nm %in% rv$groups[[2]]$A, "A", "B")
-        
-        if ("Home range" %in% rv$which_question) {
-          
-          truth <- rv$truth$hr[[seed]]$area
-          N1 <- extract_dof(rv$akdeList[[i]], "area")[[1]]
-          
-          if (is.null(N1)) {
-            out_est <- rep(NA, 3) 
-            out_err <- rep(NA, 3)
-            tmpunit <- NA
-            
-          } else if (N1 < 0.001) {
-            out_est <- rep(NA, 3) 
-            out_err <- rep(NA, 3)
-            tmpunit <- NA
-            
-          } else {
-            tmpsum <- summary(rv$akdeList[[i]])
-            tmpname <- rownames(tmpsum$CI)
-            tmpunit <- extract_units(tmpname[grep("^area", tmpname)])
-            
-            out_est <- c(
-              "lci" = tmpsum$CI[1], 
-              "est" = tmpsum$CI[2], 
-              "uci" = tmpsum$CI[3]) 
-            out_err <- c( 
-              "lci" = ((out_est[[1]] %#% tmpunit) - truth) / truth, 
-              "est" = ((out_est[[2]] %#% tmpunit) - truth) / truth, 
-              "uci" = ((out_est[[3]] %#% tmpunit) - truth) / truth) 
-          }
-          
-          out_est_df <- data.frame(
-            seed = seed,
-            lci = out_est[[1]], 
-            est = out_est[[2]], 
-            uci = out_est[[3]], 
-            unit = tmpunit)
-          
-          out_err_df <- data.frame(
-            seed = seed,
-            lci = out_err[[1]], 
-            est = out_err[[2]], 
-            uci = out_err[[3]])
-          
-        } # end of if (hr)
-        
-        if ("Speed & distance" %in% rv$which_question) {
-          
-          truth <- rv$truth$ctsd[[seed]]
-          N2 <- extract_dof(rv$ctsdList[[i]], "speed")[[1]]
-          
-          if (N2 < 0.001) {
-            out_est <- rep(NA, 3) 
-            out_err <- rep(NA, 3)
-            tmpunit_speed <- NA
-            
-            out_dist_est <- rep(NA, 3)
-            out_dist_err <- rep(NA, 3)
-            tmpunit_dist <- NA
-            
-          } else {
-            tmpsum <- rv$ctsdList[[i]]
-            tmpname <- rownames(tmpsum$CI)
-            tmpunit_speed <- extract_units(
-              tmpname[grep("speed", tmpname)])
-            
-            out_est <- c(
-              "lci" = tmpsum$CI[1], 
-              "est" = tmpsum$CI[2], 
-              "uci" = tmpsum$CI[3]) 
-            out_err <- c( 
-              "lci" = ((out_est[[1]] %#%
-                          tmpunit_speed) - truth) / truth, 
-              "est" = ((out_est[[2]] %#%
-                          tmpunit_speed) - truth) / truth, 
-              "uci" = ((out_est[[3]] %#%
-                          tmpunit_speed) - truth) / truth) 
-            
-            if (is.null(rv$pathList[[i]])) {
-              out_dist_est <- rep(NA, 3)
-              out_dist_err <- rep(NA, 3)
-              tmpunit_dist <- NA
-            } else {
-              dur_days <- "days" %#% rv$dur$value %#% rv$dur$unit
-              truth_dist <- sum(rv$pathList[[i]]$dist, na.rm = TRUE)
-              out_dist_est <- c(
-                "lci" = ("kilometers/day" %#% out_est[[1]]
-                         %#% tmpunit_speed) * dur_days, 
-                "est" = ("kilometers/day" %#% out_est[[2]]
-                         %#% tmpunit_speed) * dur_days, 
-                "uci" = ("kilometers/day" %#% out_est[[3]]
-                         %#% tmpunit_speed) * dur_days)
-              
-              tmpunit_dist <- "kilometers"
-              truth_dist <- tmpunit_dist %#% truth_dist
-              
-              out_dist_err <- c( 
-                "lci" = (out_dist_est[[1]] - truth_dist) / truth_dist, 
-                "est" = (out_dist_est[[2]] - truth_dist) / truth_dist, 
-                "uci" = (out_dist_est[[3]] - truth_dist) / truth_dist) 
-            }
-          }
-          
-          out_est_df <- data.frame(
-            seed = seed,
-            lci = out_est[[1]], 
-            est = out_est[[2]], 
-            uci = out_est[[3]], 
-            unit = tmpunit_speed)
-          
-          out_err_df <- data.frame(
-            seed = seed,
-            lci = out_err[[1]], 
-            est = out_err[[2]], 
-            uci = out_err[[3]])
-          
-          out_dist_est_df <- data.frame(
-            seed = nm,
-            lci = out_dist_est[[1]], 
-            est = out_dist_est[[2]], 
-            uci = out_dist_est[[3]], 
-            unit = tmpunit_dist)
-          
-          out_dist_err_df <- data.frame(
-            seed = seed,
-            lci = out_dist_err[[1]], 
-            est = out_dist_err[[2]], 
-            uci = out_dist_err[[3]])
-          
-        } # end of if (ctsd)
-        
-        pars <- .get_ind_pars(rv, group, rv$seedList[[i]])
-        tau_p <- pars$tau_p
-        tau_v <- pars$tau_v
-        sigma <- pars$sigma
-        
-        if ("Home range" %in% rv$which_question) {
-          
-          rv$hrEst <- rbind(rv$hrEst, out_est_df)
-          rv$hrErr <- rbind(rv$hrErr, out_err_df)
-          
-          rv$hr$tbl <- tryCatch(
-            rbind(
-              rv$hr$tbl, 
-              .build_tbl(
-                target = "hr",
-                group = if (has_groups) group else NA,
-                data = rv$simList[[i]], 
-                seed = names(rv$simList)[[i]],
-                obj = rv$akdeList[[i]],
-                tau_p = tau_p,
-                tau_v = tau_v,
-                sigma = sigma,
-                area = out_est_df,
-                area_error = out_err_df)),
-            error = function(e) e)
-        }
-        
-        if ("Speed & distance" %in% rv$which_question) {
-          
-          rv$speedEst <- rbind(rv$speedEst, out_est_df)
-          rv$speedErr <- rbind(rv$speedErr, out_err_df)
-          
-          rv$distEst <- rbind(rv$distEst, out_dist_est_df)
-          rv$distErr <- rbind(rv$distErr, out_dist_err_df)
-          
-          rv$sd$tbl <- rbind(
-            rv$sd$tbl,
-            .build_tbl(
-              target = "ctsd",
-              group = if (rv$grouped) group else NA,
-              data = rv$simList[[i]],
-              seed = names(rv$simList)[[i]],
-              obj = rv$ctsdList[[i]],
-              tau_p = tau_p,
-              tau_v = tau_v,
-              sigma = sigma,
-              speed = rv$speedEst[i, ],
-              speed_error = rv$speedErr[i, ],
-              distance = rv$distEst[i, ],
-              distance_error = rv$distErr[i, ]))
-        }
-        
-      } # end of [i] loop (individuals)
+      rv$dev$n <- unname(lapply(rv$simList, nrow))
       
       if (rv$set_analysis == "hr") rv$hr_completed <- TRUE
       if (rv$set_analysis == "ctsd") rv$sd_completed <- TRUE
@@ -1492,33 +1136,23 @@ mod_comp_m_server <- function(id, rv,
       if (broke) m_seq <- m_seq[m_seq <= m_current]
       rv$n_tags <- max(m_seq)
       
-      metaList <- list()
-      start_meta_total <- Sys.time()
-      for (i in seq_along(m_seq)) {
-        
-        tmp <- lapply(
-          seq_len(rv$n_replicates), function(x) {
-            
-            run_meta_resamples(rv,
-                               set_target = rv$set_target,
-                               subpop = rv$grouped,
-                               .m = m_seq[[i]])
-          })
-        
-        if (length(tmp) > 0) {
-          metaList[[i]] <- data.table::rbindlist(
-            tmp, fill = TRUE, idcol = "replicate")
-        } else {
-          metaList[[i]] <- data.table::data.table()
-        }
-      }
+      # Replicated meta-analyses across m:
+      
+      summary_dt <- lapply(m_seq, function(m) {
+        reps <- lapply(seq_len(rv$n_replicates), function(x) {
+          run_meta_resamples(
+            rv, set_target = rv$set_target, subpop = rv$grouped, .m = m)
+        })
+        data.table::rbindlist(reps, fill = TRUE, idcol = "replicate")
+      }) %>%
+        data.table::rbindlist(fill = TRUE)
       
       rv$is_meta <- TRUE
-      summary <- data.table::rbindlist(metaList, fill = TRUE)
-      rv$meta_tbl_replicates <- dplyr::distinct(summary)
+      rv$meta_tbl_replicates <- dplyr::distinct(summary_dt)
       
       rv$meta_tbl <- run_meta_resamples(
-        rv, set_target = rv$set_target,
+        rv,
+        set_target = rv$set_target,
         subpop = rv$grouped,
         randomize = FALSE,
         trace = FALSE,
@@ -1526,705 +1160,200 @@ mod_comp_m_server <- function(id, rv,
         .automate_seq = TRUE,
         .seed = if (is.na(rv$seedInit)) NULL else rv$seedInit)
       
+      rep_summary <- .summarize_replicates(summary_dt)
+      
       rv$metaEst <- NULL
-      rv$metaErr <- NULL
       rv$metaEst_groups <- NULL
-      rv$metaErr_groups <- NULL
-      
-      tmpsumm <- summary %>%
-        dplyr::select(
-          "type", "m", "group",
-          "error", "error_lci", "error_uci") %>%
-        dplyr::distinct() %>%
-        dplyr::group_by(.data$type, .data$group) %>%
-        dplyr::filter(m == max(.data$m)) %>%
-        dplyr::summarize(
-          n = dplyr::n(),
-          error_sd = stats::sd(.data$error, na.rm = TRUE),
-          est = mean(.data$error, na.rm = TRUE),
-          lci = est - stats::qt(
-            0.975, df = n - 1) * error_sd / sqrt(n),
-          uci = est + stats::qt(
-            0.975, df = n - 1) * error_sd / sqrt(n),
-          .groups = "drop") %>%
-        dplyr::ungroup()
-      
-      rv$metaErr <- tmpsumm %>%
-        dplyr::filter(group == "All") %>%
-        dplyr::select("type", "group", "lci", "est", "uci")
-      
-      if (rv$grouped) {
-        rv$metaErr_groups <- tmpsumm %>%
-          dplyr::filter(group != "All") %>%
-          dplyr::select("type", "group", "lci", "est", "uci")
+      rv$metaErr <- dplyr::filter(rep_summary, .data$group == "All")
+      rv$metaErr_groups <- if (rv$grouped) {
+        dplyr::filter(rep_summary, .data$group != "All")
+      } else {
+        NULL
       }
       
-      rv$seedList_replicates <- c(
-        rv$seedList_replicates, rv$seedList)
+      # Per-individual tables:
       
       seedList <- rv$seedList
       simList <- rv$simList
       simfitList <- rv$simfitList
+      groups <- if (rv$grouped) rv$groups[[2]] else NULL
       
-      rv$dev$tbl <- NULL
-      rv$hr$tbl <- NULL
-      rv$sd$tbl <- NULL
+      rv$seedList_replicates <- c(rv$seedList_replicates, seedList)
       
-      rv$hrEst <- NULL
-      rv$hrErr <- NULL
-      
-      lapply(seq_along(simfitList), function(x) {
-        
-        group <- 1
-        if (rv$grouped) {
-          
-          get_group <- function(seed, groups) {
-            if (as.character(seed) %in% groups[["A"]]) {
-              return("A") } else { return("B") }
-          }
-          
-          group <- get_group(seedList[[x]], groups[[2]])
-        }
-        
-        pars <- .get_ind_pars(rv, group, seedList[[x]])
-        tau_p <- pars$tau_p
-        tau_v <- pars$tau_v
-        sigma <- pars$sigma
-        
-        rv$dev$tbl <- rbind(
-          rv$dev$tbl,
+      rv$dev$tbl <- do.call(rbind, lapply(
+        seq_along(simfitList), function(i) {
+          group <- .group_of(seedList[[i]], groups)
+          pars <- .get_ind_pars(rv, group, seedList[[i]])
           .build_tbl(
             device = rv$device_type,
             group = if (rv$grouped) group else NA,
-            data = simList[[x]],
-            seed = seedList[[x]],
-            obj = simfitList[[x]],
-            tau_p = tau_p,
-            tau_v = tau_v,
-            sigma = sigma))
-      })
+            data = simList[[i]],
+            seed = seedList[[i]],
+            obj = simfitList[[i]],
+            tau_p = pars$tau_p,
+            tau_v = pars$tau_v,
+            sigma = pars$sigma)
+        }))
       
+      rv$dev$tbl <- .join_replicates(rv$dev$tbl, replicate_dt)
       rv$report_dev_yn <- TRUE
       
+      rv$hr$tbl <- NULL
+      rv$sd$tbl <- NULL
+      rv$hrEst <- NULL
+      rv$hrErr <- NULL
+      
       if ("hr" %in% rv$set_target) {
-        
-        akdeList <- rv$akdeList
-        truthList <- get_true_hr(
-          data = simList,
-          seed = seedList,
-          sigma = rv$sigma,
-          
-          ind_var = rv$add_ind_var,
-          fit = if (rv$add_ind_var) rv$meanfitList else NULL,
-          
-          grouped = rv$grouped,
-          groups = if (rv$grouped) groups[[2]] else NULL)
-        
-        out_est_df <- data.frame(seed = numeric(0),
-                                 lci = numeric(0),
-                                 est = numeric(0),
-                                 uci = numeric(0),
-                                 unit = character(0))
-        out_err_df <- data.frame(seed = numeric(0),
-                                 lci = numeric(0),
-                                 est = numeric(0),
-                                 uci = numeric(0))
-        
-        for (i in seq_along(akdeList)) {
-          
-          group <- 1
-          if (rv$grouped) {
-            nm <- names(simList)[[i]]
-            group <- ifelse(nm %in% groups[[2]]$A, "A", "B")
-          }
-          
-          pars <- .get_ind_pars(rv, group, seedList[[i]])
-          tau_p <- pars$tau_p
-          tau_v <- pars$tau_v
-          sigma <- pars$sigma
-          
-          seed <- as.character(seedList[[i]])
-          hr_truth <- truthList[[seed]]$area
-          N1 <- extract_dof(simfitList[[i]], "area")[[1]]
-          
-          tmpsum <- tryCatch(
-            summary(akdeList[[i]]),
-            error = function(e) e)
-          
-          if (is.null(akdeList[[i]]) ||
-              is.null(tmpsum) || inherits(tmpsum, "error") ||
-              length(tmpsum) == 0 ||
-              any(tmpsum[[1]] == 0) ||
-              length(N1) != 1 || !is.finite(N1) || N1 < 0.001) {
-            
-            out_est_df <- out_est_df %>%
-              dplyr::add_row(
-                seed = seedList[[i]],
-                lci = NA, est = NA, uci = NA, unit = NA)
-            out_err_df <- out_err_df %>%
-              dplyr::add_row(
-                seed = seedList[[i]],
-                lci = NA, est = NA, uci = NA)
-            
-            rv$hr$tbl <- rbind(
-              rv$hr$tbl,
-              .build_tbl(
-                target = "hr",
-                group = if (rv$grouped) group else NA,
-                data = simList[[i]],
-                seed = names(simList)[[i]],
-                obj = akdeList[[i]],
-                tau_p = tau_p,
-                tau_v = tau_v,
-                sigma = sigma,
-                area = out_est_df[i, ],
-                area_error = out_err_df[i, ]))
-            next
-          }
-          
-          tmpname <- rownames(tmpsum$CI)
-          tmpunit <- extract_units(tmpname[grep('^area', tmpname)])
-          
-          out_est_df <- out_est_df %>%
-            dplyr::add_row(
-              seed = seedList[[i]],
-              lci = tmpsum$CI[1],
-              est = tmpsum$CI[2],
-              uci = tmpsum$CI[3],
-              unit = tmpunit)
-          out_err_df <- out_err_df %>%
-            dplyr::add_row(
-              seed = seedList[[i]],
-              lci = ((tmpsum$CI[1] %#% tmpunit) - hr_truth) / hr_truth,
-              est = ((tmpsum$CI[2] %#% tmpunit) - hr_truth) / hr_truth,
-              uci = ((tmpsum$CI[3] %#% tmpunit) - hr_truth) / hr_truth)
-          
-          rv$hr$tbl <- rbind(
-            rv$hr$tbl,
-            .build_tbl(
-              target = "hr",
-              group = if (rv$grouped) group else NA,
-              data = simList[[i]],
-              seed = seedList[[i]],
-              obj = akdeList[[i]],
-              tau_p = tau_p,
-              tau_v = tau_v,
-              sigma = sigma,
-              area = out_est_df[i, ],
-              area_error = out_err_df[i, ]))
-        }
-        
-        rv$hrEst <- rbind(rv$hrEst, out_est_df)
-        rv$hrErr <- rbind(rv$hrErr, out_err_df)
-        
+        hr_out <- .hr_outputs(rv, simList, seedList, simfitList, groups)
+        rv$hrEst <- hr_out$est
+        rv$hrErr <- hr_out$err
+        rv$hr$tbl <- .join_replicates(hr_out$tbl, replicate_dt)
         rv$hr_completed <- TRUE
       }
       
       if ("ctsd" %in% rv$set_target) {
-        
-        rv$sd_completed <- TRUE
-        ctsdList <- rv$ctsdList
-        
-        truthList <- get_true_speed(
-          data = simList,
-          seed = seedList,
-          
-          tau_p = rv$tau_p,
-          tau_v = rv$tau_v,
-          sigma = rv$sigma,
-          
-          ind_var = rv$add_ind_var,
-          fit = if (rv$add_ind_var) rv$meanfitList else NULL,
-          
-          grouped = rv$grouped,
-          groups = if (rv$grouped) groups[[2]] else NULL)
-        
-        out_est_df <- data.frame(seed = numeric(0),
-                                 lci = numeric(0),
-                                 est = numeric(0),
-                                 uci = numeric(0),
-                                 unit = character(0))
-        out_err_df <- data.frame(seed = numeric(0),
-                                 lci = numeric(0),
-                                 est = numeric(0),
-                                 uci = numeric(0))
-        
-        for (i in seq_along(ctsdList)) {
-          
-          sdList <- ctsdList[[i]]
-          
-          # If speed() returns NULL (multiple simulation)
-          if (is.null(sdList)) {
-            out_est_df <- out_est_df %>%
-              dplyr::add_row(seed = seedList[[i]],
-                             lci = NA, est = NA, uci = NA, unit = NA)
-            out_err_df <- out_err_df %>%
-              dplyr::add_row(seed = seedList[[i]],
-                             lci = NA, est = NA, uci = NA)
-            next
-          }
-          
-          if ("CI" %in% names(sdList))
-            sdList <- sdList$CI
-          
-          # If speed() returns Inf
-          to_check <- sdList[1, "est"]
-          
-          if (is.infinite(to_check)) {
-            out_est_df <- out_est_df %>%
-              dplyr::add_row(seed = seedList[[i]],
-                             lci = NA, est = NA, uci = NA, unit = NA)
-            out_err_df <- out_err_df %>%
-              dplyr::add_row(seed = seedList[[i]],
-                             lci = NA, est = NA, uci = NA)
-            next
-          }
-          
-          tmpname <- rownames(sdList)
-          tmpunit <- extract_units(tmpname[grep("speed", tmpname)])
-          
-          group <- 1
-          if (rv$grouped) {
-            nm <- names(simList)[[i]]
-            group <- ifelse(nm %in% groups[[2]]$A, "A", "B")
-          }
-          
-          seed <- as.character(seedList[[i]])
-          sd_truth <- truthList[[seed]]
-          
-          out_est_df <- out_est_df %>%
-            dplyr::add_row(seed = seedList[[i]],
-                           lci = sdList[1],
-                           est = sdList[2],
-                           uci = sdList[3],
-                           unit = tmpunit)
-          
-          out_err_df <- out_err_df %>%
-            dplyr::add_row(
-              seed = seedList[[i]],
-              lci = ((sdList[[1]] %#% tmpunit) - sd_truth) / sd_truth,
-              est = ((sdList[[2]] %#% tmpunit) - sd_truth) / sd_truth,
-              uci = ((sdList[[3]] %#% tmpunit) - sd_truth) / sd_truth)
-        }
-        
-        rv$speedEst <- out_est_df
-        rv$speedErr <- out_err_df
-        
-        out_dist_est_df <- data.frame(seed = numeric(0),
-                                      lci = numeric(0),
-                                      est = numeric(0),
-                                      uci = numeric(0),
-                                      unit = character(0))
-        out_dist_err_df <- data.frame(seed = numeric(0),
-                                      lci = numeric(0),
-                                      est = numeric(0),
-                                      uci = numeric(0))
-        
-        dur_days <- "days" %#% rv$dur$value %#% rv$dur$unit
-        unit_new <- "kilometers/day"
-        
-        pathList <- list()
-        for (i in seq_along(ctsdList)) {
-          
-          sdList <- ctsdList[[i]]
-          
-          grp <- if (rv$grouped) {
-            if (names(simList)[i] %in%
-                as.character(groups[[2]]$A)) "A" else "B"
-          } else "All"
-          
-          truefit <- list(get_true_fit(
-            rv, group = grp, seed = as.integer(names(simList)[i])))
-          names(truefit) <- names(simList)[i]
-          
-          pathList[[i]] <- estimate_trajectory(
-            data = simList[i],
-            fit = truefit,
-            groups = if (rv$grouped) groups[[2]] else NULL,
-            dur = rv$dur,
-            tau_v = rv$tau_v,
-            seed = seedList[i])[[1]]
-          
-          if (is.null(sdList) ||
-              is.null(pathList[[i]])) {
-            out_dist_est_df <- out_dist_est_df %>%
-              dplyr::add_row(seed = seedList[[i]],
-                             lci = NA, est = NA, uci = NA, unit = NA)
-            out_dist_err_df <- out_dist_err_df %>%
-              dplyr::add_row(seed = seedList[[i]],
-                             lci = NA, est = NA, uci = NA)
-            next
-          }
-          
-          truth <- sum(pathList[[i]]$dist, na.rm = TRUE)
-          unit_old <- out_est_df$unit[i]
-          
-          if (!is.na(out_est_df$est[i])) {
-            
-            dist_lci <- (unit_new %#% out_est_df$lci[i]
-                         %#% unit_old) * dur_days
-            dist_est <- (unit_new %#% out_est_df$est[i]
-                         %#% unit_old) * dur_days
-            dist_uci <- (unit_new %#% out_est_df$uci[i]
-                         %#% unit_old) * dur_days
-            
-            dist_unit <- "kilometers"
-            truth <- dist_unit %#% truth
-            
-            out_dist_est_df <- out_dist_est_df %>%
-              dplyr::add_row(seed = seedList[[i]],
-                             lci = dist_lci,
-                             est = dist_est,
-                             uci = dist_uci,
-                             unit = dist_unit)
-            
-            out_dist_err_df <- out_dist_err_df %>%
-              dplyr::add_row(seed = seedList[[i]],
-                             lci = (dist_lci - truth) / truth,
-                             est = (dist_est - truth) / truth,
-                             uci = (dist_uci - truth) / truth)
-          } else {
-            out_dist_est_df <- out_dist_est_df %>%
-              dplyr::add_row(seed = seedList[[i]],
-                             lci = NA, est = NA, uci = NA, unit = NA)
-            out_dist_err_df <- out_dist_err_df %>%
-              dplyr::add_row(seed = seedList[[i]],
-                             lci = NA, est = NA, uci = NA)
-          }
-        }
-        
-        rv$distEst <- out_dist_est_df
-        rv$distErr <- out_dist_err_df
-        
-        rv$sd$tbl <- NULL
-        for (i in seq_along(ctsdList)) {
-          
-          group <- 1
-          if (rv$grouped) {
-            group <- ifelse(
-              names(simList)[[i]] %in% groups[[2]]$A,
-              "A", "B")
-          }
-          
-          pars <- .get_ind_pars(rv, group, seedList[[i]])
-          tau_p <- pars$tau_p
-          tau_v <- pars$tau_v
-          sigma <- pars$sigma
-          
-          rv$sd$tbl <- rbind(
-            rv$sd$tbl,
-            .build_tbl(
-              target = "ctsd",
-              group = if (rv$grouped) group else NA,
-              data = simList[[i]],
-              seed = names(simList)[[i]],
-              obj = ctsdList[[i]],
-              tau_p = tau_p,
-              tau_v = tau_v,
-              sigma = sigma,
-              speed = rv$speedEst[i, ],
-              speed_error = rv$speedErr[i, ],
-              distance = rv$distEst[i, ],
-              distance_error = rv$distErr[i, ]))
-        }
-        
+        sd_out <- .ctsd_outputs(rv, simList, seedList, groups)
+        rv$speedEst <- sd_out$speed_est
+        rv$speedErr <- sd_out$speed_err
+        rv$distEst <- sd_out$dist_est
+        rv$distErr <- sd_out$dist_err
+        rv$sd$tbl <- .join_replicates(sd_out$tbl, replicate_dt)
         rv$sd_completed <- TRUE
       }
       
-      rv$dev$tbl <- rv$dev$tbl %>%
-        dplyr::left_join(replicate_dt, by = c("seed" = "seed")) %>%
-        dplyr::rename(replicate = rep)
-      if ("hr" %in% rv$set_target)
-        rv$hr$tbl <- rv$hr$tbl %>%
-        dplyr::left_join(replicate_dt, by = c("seed" = "seed")) %>%
-        dplyr::rename(replicate = rep)
-      if ("ctsd" %in% rv$set_target)
-        rv$sd$tbl <- rv$sd$tbl %>%
-        dplyr::left_join(replicate_dt, by = c("seed" = "seed")) %>%
-        dplyr::rename(replicate = rep)
+      # Population-level meta-analyses:
       
-      rv$dev$tbl <- dplyr::distinct(rv$dev$tbl)
-      if ("hr" %in% rv$set_target)
-        rv$hr$tbl <- dplyr::distinct(rv$hr$tbl)
-      if ("ctsd" %in% rv$set_target)
-        rv$sd$tbl <- dplyr::distinct(rv$sd$tbl)
+      outList <- .build_meta_objects(
+        rv,
+        set_target = rv$set_target,
+        subpop = rv$grouped,
+        trace = FALSE)[["outList"]]
       
-      datList <- truthList <- NULL
-      lists <- .build_meta_objects(rv,
-                                   set_target = rv$set_target,
-                                   subpop = rv$grouped,
-                                   trace = FALSE)
-      list2env(lists, envir = environment())
-      
-      metaList <- list()
-      if ("Home range" %in% rv$which_question) {
-        metaList[["hr"]] <- outList[["All"]][["hr"]] }
-      if ("Speed & distance" %in% rv$which_question) {
-        metaList[["ctsd"]] <- outList[["All"]][["ctsd"]] }
+      metaList <- stats::setNames(
+        lapply(q_targets, function(t) outList[["All"]][[t]]),
+        q_targets)
+      metaList <- Filter(Negate(is.null), metaList)
       
       if (rv$grouped) {
-        
-        datList_groups <- list()
-        
-        if ("Home range" %in% rv$which_question) {
-          datList_groups <- datList[["groups"]][["hr"]]
-          rv$metaList_groups[[2]][["hr"]] <- 
-            outList[["groups"]][["hr"]]
+        for (t in q_targets) {
+          rv$metaList_groups[[2]][[t]] <- outList[["groups"]][[t]]
         }
-        
-        if ("Speed & distance" %in% rv$which_question) {
-          datList_groups <- .get_groups(rv$ctsdList, rv$groups[[2]])
-          rv$metaList_groups[[2]][["ctsd"]] <-
-            outList[["groups"]][["ctsd"]]
-        }
-        
-      } # end of if (rv$grouped)
-      
-      
-      for (i in seq_along(metaList)) {
-        out <- metaList[[i]]
-        
-        name <- "mean"
-        sum.obj <- out$meta
-        nms.obj <- rownames(sum.obj)
-        tmp <- sum.obj[grep(name, nms.obj), ]
-        tmpunit <- extract_units(nms.obj[grep(name, nms.obj)])
-        
-        if (out$type == "hr") {
-          truth_summarized <- get_true_hr(
-            sigma = rv$sigma,
-            
-            ind_var = rv$add_ind_var,
-            fit = if (rv$add_ind_var) rv$meanfitList else NULL,
-            
-            grouped = rv$grouped,
-            groups = if (rv$grouped) rv$groups[[2]] else NULL,
-            summarized = TRUE)
-          truth <- truth_summarized[["All"]]$area
-        }
-        
-        if (out$type == "ctsd") {
-          truth_summarized <- get_true_speed(
-            data = rv$simList,
-            seed = rv$seedList,
-            
-            tau_p = rv$tau_p,
-            tau_v = rv$tau_v,
-            sigma = rv$sigma,
-            
-            ind_var = rv$add_ind_var,
-            fit = if (rv$add_ind_var) rv$meanfitList else NULL,
-            
-            grouped = rv$grouped,
-            groups = if (rv$grouped) rv$groups[[2]] else NULL,
-            
-            summarized = TRUE)
-          truth <- truth_summarized[["All"]]
-        }
-        
-        rv$metaEst <- rbind(rv$metaEst, data.frame(
-          type = out$type,
-          group = "All",
-          "lci" = tmp[[1]],
-          "est" = tmp[[2]],
-          "uci" = tmp[[3]],
-          unit = tmpunit))
-        
-        rv$metaErr <- rbind(rv$metaErr, data.frame(
-          type = out$type,
-          group = "All",
-          "lci" = ((tmp[[1]] %#% tmpunit) - truth) / truth,
-          "est" = ((tmp[[2]] %#% tmpunit) - truth) / truth,
-          "uci" = ((tmp[[3]] %#% tmpunit) - truth) / truth))
       }
       
+      truth_targets <- unique(c(
+        names(metaList),
+        if (rv$grouped) rv$set_target))
+      truths <- stats::setNames(
+        lapply(truth_targets, function(t) .truth_summary(rv, t)),
+        truth_targets)
+      
+      pop_rows <- lapply(names(metaList), function(t) {
+        .meta_rows(
+          metaList[[t]]$meta,
+          type = metaList[[t]]$type,
+          group = "All",
+          truth = truths[[t]][["All"]])
+      })
+      rv$metaEst <- do.call(rbind, lapply(pop_rows, `[[`, "est"))
+      rv$metaErr <- rbind(
+        rv$metaErr,
+        do.call(rbind, lapply(pop_rows, `[[`, "err")))
+      
       if (rv$grouped) {
-        for (target in rv$set_target) {
-          out_groups <- rv$metaList_groups[[2]][[target]]
-          
-          sum.objA <- out_groups$meta$A
-          sum.objB <- out_groups$meta$B
-          nms.objA <- rownames(sum.objA)
-          nms.objB <- rownames(sum.objB)
-          
-          tmpA <- sum.objA[grep(name, nms.objA), ]
-          tmpB <- sum.objB[grep(name, nms.objB), ]
-          tmpunitA <- extract_units(nms.objA[grep(name, nms.objA)])
-          tmpunitB <- extract_units(nms.objB[grep(name, nms.objB)])
-          
-          if (out_groups$type == "hr") {
-            
-            truth_summarized <- get_true_hr(
-              sigma = rv$sigma,
-              ind_var = rv$add_ind_var,
-              fit = if (rv$add_ind_var) rv$meanfitList else NULL,
-              grouped = rv$grouped,
-              groups = if (rv$grouped) rv$groups[[2]] else NULL,
-              summarized = TRUE)
-            
-            truth_A <- truth_summarized[["A"]]$area
-            truth_B <- truth_summarized[["B"]]$area
-          }
-          
-          if (out_groups$type == "ctsd") {
-            
-            truth_summarized <- get_true_speed(
-              data = rv$simList,
-              seed = rv$seedList,
-              
-              tau_p = rv$tau_p,
-              tau_v = rv$tau_v,
-              sigma = rv$sigma,
-              
-              ind_var = rv$add_ind_var,
-              fit = if (rv$add_ind_var) rv$meanfitList else NULL,
-              
-              grouped = rv$grouped,
-              groups = if (rv$grouped) rv$groups[[2]] else NULL,
-              
-              summarized = TRUE)
-            
-            truth_A <- truth_summarized[["A"]]
-            truth_B <- truth_summarized[["B"]]
-          }
-          
-          rv$metaEst_groups <- rbind(rv$metaEst_groups, data.frame(
-            type = out_groups$type,
-            group = "A",
-            lci = tmpA[[1]],
-            est = tmpA[[2]],
-            uci = tmpA[[3]],
-            unit = tmpunitA))
-          rv$metaEst_groups <- rbind(rv$metaEst_groups, data.frame(
-            type = out_groups$type,
-            group = "B",
-            lci = tmpB[[1]],
-            est = tmpB[[2]],
-            uci = tmpB[[3]],
-            unit = tmpunitB))
-          
-          rv$metaErr_groups <- rbind(rv$metaErr_groups, data.frame(
-            type = out_groups$type,
-            group = "A",
-            lci = ((tmpA[[1]] %#% tmpunitB) - truth_A) / truth_A,
-            est = ((tmpA[[2]] %#% tmpunitB) - truth_A) / truth_A,
-            uci = ((tmpA[[3]] %#% tmpunitB) - truth_A) / truth_A))
-          rv$metaErr_groups <- rbind(rv$metaErr_groups, data.frame(
-            type = out_groups$type,
-            group = "B",
-            lci = ((tmpB[[1]] %#% tmpunitB) - truth_B) / truth_B,
-            est = ((tmpB[[2]] %#% tmpunitB) - truth_B) / truth_B,
-            uci = ((tmpB[[3]] %#% tmpunitB) - truth_B) / truth_B))
-        }
+        grp_rows <- unlist(lapply(rv$set_target, function(t) {
+          out <- rv$metaList_groups[[2]][[t]]
+          lapply(c("A", "B"), function(g) {
+            .meta_rows(
+              out$meta[[g]],
+              type = out$type,
+              group = g,
+              truth = truths[[t]][[g]])
+          })
+        }), recursive = FALSE)
+        
+        rv$metaEst_groups <- rbind(
+          rv$metaEst_groups,
+          do.call(rbind, lapply(grp_rows, `[[`, "est")))
+        rv$metaErr_groups <- rbind(
+          rv$metaErr_groups,
+          do.call(rbind, lapply(grp_rows, `[[`, "err")))
+        rv$metaList_groups[[3]] <- TRUE
       }
       
       rv$metaList <- metaList
-      if (rv$grouped) rv$metaList_groups[[3]] <- TRUE
       
       msg_log(
         style = "success",
-        message = paste0("Simulations ",
-                         msg_success("completed"), "."),
+        message = paste0("Simulations ", msg_success("completed"), "."),
         run_time = difftime(Sys.time(), start_time, units = "sec"))
       
       shinyFeedback::showToast(
         type = "success",
         message = "Simulations completed!",
-        .options = list(
-          timeOut = 3000,
-          extendedTimeOut = 3500,
-          progressBar = FALSE,
-          closeButton = TRUE,
-          preventDuplicates = TRUE,
-          positionClass = "toast-bottom-right"
-        )
-      )
+        .options = c(toast_opts, list(
+          timeOut = 3000, extendedTimeOut = 3500)))
       
       shinybusy::remove_modal_spinner()
       
-      # txt_reference <- tagList(
-      #   h4(style = "margin-top: 30px;", "For more information:"),
-      #   
-      #   p(style = "font-family: var(--monosans);",
-      #     "Silva, I., Fleming, C. H., Noonan, M. J.,",
-      #     "Fagan, W. F. & Calabrese, J. M. (preprint). Too few,",
-      #     "too many, or just right? Optimizing sample sizes for",
-      #     "population-level inferences in animal tracking",
-      #     "projects (10.1101/2025.07.30.667390v2)."))
+      meta_tab <- shiny::tagList(
+        "For a more detailed evaluation, explore the outputs",
+        "in the", shiny::icon("layer-group", class = "cl-sea"),
+        shiny::span("Meta-analyses", class = "cl-sea"), "tab.")
       
-      if (broke) {
-        
-        shiny::showModal(
-          shiny::modalDialog(
-            title = h4(span("Minimum", class = "cl-sea"),
-                       "number of tags:"),
-            
-            fluidRow(
-              style = paste("margin-right: 20px;",
-                            "margin-left: 20px;"),
-              
-              tagList(
-                p("You specified a maximum of", rv$n_sims, "tags.",
-                  "Under the current assumptions and an error",
-                  "threshold of",
-                  wrap_none(rv$error_threshold * 100, "%,"),
-                  "a stable estimate of the population mean",
-                  "may be achieved by deploying",
-                  rv$n_tags_current, "tags."),
-                p("If the", span("recommended number of tags",
-                                 style = "font-weight: bold;"),
-                  "is close to (or equal to) the",
-                  wrap_none(span("maximum number of tags",
-                                 style = "font-weight: bold;"), ","),
-                  "consider increasing the number of tags to reduce",
-                  "uncertainty. For a more detailed evaluation,",
-                  "explore the outputs in the",
-                  shiny::icon("layer-group", class = "cl-sea"),
-                  span("Meta-analyses", class = "cl-sea"), "tab.")) #,
-              # txt_reference
-              
-            ), # end of fluidRow
-            
-            footer = modalButton("Dismiss"),
-            size = "m")) # end of modal
-        
+      max_tags <- wrap_none(
+        shiny::span("maximum number of tags",
+                    style = "font-weight: bold;"), ",")
+      
+      body <- if (broke) {
+        shiny::tagList(
+          shiny::p(
+            "You specified a maximum of", rv$n_sims, "tags.",
+            "Under the current assumptions and an accuracy threshold of",
+            wrap_none(error_threshold * 100, "%,"),
+            "an accurate and precise estimate of the population mean",
+            "may be achieved by deploying", rv$n_tags_current, "tags."),
+          if (!is.na(m_last_fail)) {
+            shiny::p(
+              "This was the smallest value tested that met the criteria;",
+              m_last_fail, "did not. The minimum therefore lies between",
+              m_last_fail + 1, "and", wrap_none(rv$n_tags_current, "."),
+              "This estimate comes from one simulated population, so",
+              "repeating the analysis with a different seed may give a",
+              "different answer.")
+          },
+          shiny::p(
+            "If the",
+            shiny::span("recommended number of tags",
+                        style = "font-weight: bold;"),
+            "is close to (or equal to) the", max_tags, "consider",
+            "increasing the number of tags to reduce uncertainty.",
+            meta_tab))
       } else {
-        
-        shiny::showModal(
-          shiny::modalDialog(
-            title = h4(span("Minimum", class = "cl-sea"),
-                       "number of tags:"),
-            
-            fluidRow(
-              style = paste("margin-right: 20px;",
-                            "margin-left: 20px;"),
-              
-              p("You specified a maximum of", rv$n_sims, "tags,",
-                "which was not sufficient to achieve a stable",
-                "estimate of the population mean",
-                "within the threshold of", 
-                wrap_none(rv$error_threshold * 100, "%."),
-                br(),
-                "If you wish to continue testing, please increase",
-                "the", wrap_none(
-                  span("maximum number of tags",
-                       style = "font-weight: bold;"), ","),
-                "or change sampling parameters in the",
-                fontawesome::fa("stopwatch", fill = pal$sea),
-                span("Sampling design", class = "cl-sea"), "tab.",
-                "For a more detailed evaluation,",
-                "explore the outputs in the",
-                shiny::icon("layer-group", class = "cl-sea"),
-                span("Meta-analyses", class = "cl-sea"), "tab.")
-              
-            ), # end of fluidRow
-            
-            footer = modalButton("Dismiss"),
-            size = "m")) # end of modal
-        
+        shiny::p(
+          "You specified a maximum of", rv$n_sims, "tags,",
+          "which was not sufficient to estimate the population mean",
+          "accurately and precisely within the accuracy threshold of",
+          wrap_none(error_threshold * 100, "%."),
+          shiny::br(),
+          "If you wish to continue testing, please increase the",
+          max_tags, "or change sampling parameters in the",
+          fontawesome::fa("stopwatch", fill = pal$sea),
+          shiny::span("Sampling design", class = "cl-sea"),
+          "tab.",
+          meta_tab)
       }
       
-    }, label = "o-m_sims_minimum_m") %>% # end of observer
+      shiny::showModal(
+        shiny::modalDialog(
+          title = shiny::h4(
+            shiny::span("Minimum", class = "cl-sea"),
+            "number of tags:"),
+          shiny::fluidRow(
+            style = "margin-right: 20px; margin-left: 20px;", body),
+          footer = shiny::modalButton("Dismiss"),
+          size = "m"))
+      
+    }, label = "o-m_sims_minimum_m") %>%
       bindEvent(input$mButton_repeat)
     
   }) # end of moduleServer

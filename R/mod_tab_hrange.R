@@ -229,14 +229,14 @@ mod_tab_hrange_ui <- function(id) {
                       
                       shinyWidgets::awesomeCheckbox(
                         inputId = ns("hr_truth"),
-                        label = span("Show", span("true", 
-                                                  class = "cl-sea"), 
+                        label = span("Show", span("true",
+                                                  class = "cl-sea"),
                                      "home range"),
                         value = TRUE),
                       
                       shinyWidgets::awesomeCheckbox(
                         inputId = ns("hr_locations"),
-                        label = span("Show", span("locations", 
+                        label = span("Show", span("locations",
                                                   class = "cl-sea")),
                         value = FALSE)), p(),
                     
@@ -292,14 +292,14 @@ mod_tab_hrange_ui <- function(id) {
                       
                       shinyWidgets::awesomeCheckbox(
                         inputId = ns("hr_truth_new"),
-                        label = span("Show", span("true", 
-                                                  class = "cl-sea"), 
+                        label = span("Show", span("true",
+                                                  class = "cl-sea"),
                                      "home range"),
                         value = TRUE),
                       
                       shinyWidgets::awesomeCheckbox(
                         inputId = ns("hr_locations_new"),
-                        label = span("Show", span("locations", 
+                        label = span("Show", span("locations",
                                                   class = "cl-sea")),
                         value = FALSE)), p(),
                     
@@ -381,12 +381,12 @@ mod_tab_hrange_ui <- function(id) {
             id = ns("hrBox_misc"),
             width = NULL,
             solidHeader = FALSE,
-
+            
             verbatimTextOutput(outputId = ns("out_time_hr")),
             verbatimTextOutput(outputId = ns("out_time_hr_new")),
             div(class = "pre-main",
                 verbatimTextOutput(outputId = ns("out_time_hr_total")))
-
+            
           ) # end of box
           
       ) # end of column (bottom)
@@ -648,7 +648,7 @@ mod_tab_hrange_server <- function(id, rv) {
     observe({
       if (!is.null(input$hr_truth_new))
         shinyWidgets::updateAwesomeCheckbox(
-          session = session, 
+          session = session,
           inputId = "hr_truth_new",
           value = input$hr_truth)
       
@@ -657,7 +657,7 @@ mod_tab_hrange_server <- function(id, rv) {
     
     observe({
       shinyWidgets::updateAwesomeCheckbox(
-        session = session, 
+        session = session,
         inputId = "hr_truth",
         value = input$hr_truth_new)
       
@@ -698,11 +698,11 @@ mod_tab_hrange_server <- function(id, rv) {
                  style = "text-align: center !important;",
                  
                  fontawesome::fa("circle-exclamation", fill = pal$dgr),
-                 span("Note:", class = "cl-dgr"), 
+                 span("Note:", class = "cl-dgr"),
                  "Credible intervals (CIs) were too large or the",
                  "number of simulations insufficient, returning ",
                  wrap_none(span("NAs", class = "cl-dgr"), "."),
-                 "Run more", span("simulations", class = "cl-grn"), 
+                 "Run more", span("simulations", class = "cl-grn"),
                  "to obtain valid CIs."))
       } else {
         ui <- tagList(
@@ -711,7 +711,7 @@ mod_tab_hrange_server <- function(id, rv) {
                style = "text-align: center !important;",
                
                fontawesome::fa("circle-exclamation", fill = pal$dgr),
-               span("Note:", class = "cl-dgr"), 
+               span("Note:", class = "cl-dgr"),
                "This relative error is based on a single simulation,",
                "and the error range is calculated from the 95%",
                "confidence intervals [low\u2014high CI].",
@@ -844,8 +844,8 @@ mod_tab_hrange_server <- function(id, rv) {
       
       dur <- "days" %#% rv$dur$value %#% rv$dur$unit
       
-      opts_dur <- c(1:4, 
-                    round_any(c(10, dur, taup, 
+      opts_dur <- c(1:4,
+                    round_any(c(10, dur, taup,
                                 taup * c(10, 25, 50, 75, 100)),
                               5, f = round),
                     365, 730, 1096, 1461, 1826) %>%
@@ -855,7 +855,7 @@ mod_tab_hrange_server <- function(id, rv) {
       
       # Sampling interval:
       
-      device <- movedesign::fixrates %>% 
+      device <- movedesign::fixrates %>%
         dplyr::arrange(dplyr::desc(.data$frq))
       dti <- rv$dti$value %#% rv$dti$unit
       index <- which.min(abs(device$dti - dti))
@@ -880,7 +880,7 @@ mod_tab_hrange_server <- function(id, rv) {
                           "margin-left: 25px;"),
             
             mod_blocks_server(
-              id = "hrBlock_taup", 
+              id = "hrBlock_taup",
               rv = rv, type = "tau", name = "tau_p0",
               input_name = list(
                 chr = "data_taup0",
@@ -1000,7 +1000,7 @@ mod_tab_hrange_server <- function(id, rv) {
         n_sims <- length(rv$simList) - length(rv$akdeList)
         if (length(rv$akdeList) == 0) {
           seq_for_est <- 1:length(rv$simList)
-        } else { 
+        } else {
           seq_for_est <- (length(rv$akdeList) + 1):length(rv$simList)
         }
         
@@ -1050,7 +1050,7 @@ mod_tab_hrange_server <- function(id, rv) {
             
             # shinyFeedback::showToast(
             #   type = "success",
-            #   message = paste0("Estimation ", i, 
+            #   message = paste0("Estimation ", i,
             #                    " out of ", length(rv$simList),
             #                    " completed."),
             #   .options = list(
@@ -1148,7 +1148,7 @@ mod_tab_hrange_server <- function(id, rv) {
       if (is.null(hrList)) {
         proceed <- NULL
         shinybusy::remove_modal_spinner()
-
+        
         shinyalert::shinyalert(
           type = "error",
           title = "Error",
@@ -1156,7 +1156,7 @@ mod_tab_hrange_server <- function(id, rv) {
             style = "text-align: justify !important;",
             "Home range estimation failed.")),
           html = TRUE, size = "s")
-
+        
         msg_log(
           style = "danger",
           message = paste(
@@ -1169,7 +1169,7 @@ mod_tab_hrange_server <- function(id, rv) {
       req(length(rv$simList) == length(rv$akdeList))
       
       out_est_df <- data.frame(seed = numeric(0),
-                               lci = numeric(0), 
+                               lci = numeric(0),
                                est = numeric(0),
                                uci = numeric(0),
                                unit = character(0))
@@ -1214,7 +1214,7 @@ mod_tab_hrange_server <- function(id, rv) {
           summary(rv$akdeList[[i]]),
           error = function(e) e)
         
-        if (is.null(rv$akdeList[[sim_no]]) || 
+        if (is.null(rv$akdeList[[sim_no]]) ||
             is.null(tmpsum) || length(tmpsum) == 0 ||
             any(tmpsum[[1]] == 0) ||
             inherits(tmpsum, "error") || N1 < 0.001) {
@@ -1229,11 +1229,11 @@ mod_tab_hrange_server <- function(id, rv) {
               lci = NA, est = NA, uci = NA)
           
           rv$hr$tbl <<- rbind(
-            rv$hr$tbl, 
+            rv$hr$tbl,
             .build_tbl(
               target = "hr",
               group = if (rv$grouped) group else NA,
-              data = rv$simList[[sim_no]], 
+              data = rv$simList[[sim_no]],
               seed = names(rv$simList)[[sim_no]],
               obj = rv$akdeList[[sim_no]],
               tau_p = tau_p,
@@ -1250,23 +1250,23 @@ mod_tab_hrange_server <- function(id, rv) {
         out_est_df <- out_est_df %>%
           dplyr::add_row(
             seed = rv$seedList[[sim_no]],
-            lci = tmpsum$CI[1], 
-            est = tmpsum$CI[2], 
-            uci = tmpsum$CI[3], 
+            lci = tmpsum$CI[1],
+            est = tmpsum$CI[2],
+            uci = tmpsum$CI[3],
             unit = tmpunit)
         out_err_df <- out_err_df %>%
           dplyr::add_row(
             seed = rv$seedList[[sim_no]],
-            lci = ((tmpsum$CI[1] %#% tmpunit) - hr_truth) / hr_truth, 
-            est = ((tmpsum$CI[2] %#% tmpunit) - hr_truth) / hr_truth, 
-            uci = ((tmpsum$CI[3] %#% tmpunit) - hr_truth) / hr_truth) 
+            lci = ((tmpsum$CI[1] %#% tmpunit) - hr_truth) / hr_truth,
+            est = ((tmpsum$CI[2] %#% tmpunit) - hr_truth) / hr_truth,
+            uci = ((tmpsum$CI[3] %#% tmpunit) - hr_truth) / hr_truth)
         
         rv$hr$tbl <<- rbind(
-          rv$hr$tbl, 
+          rv$hr$tbl,
           .build_tbl(
             target = "hr",
             group = if (rv$grouped) group else NA,
-            data = rv$simList[[sim_no]], 
+            data = rv$simList[[sim_no]],
             seed = rv$seedList[[sim_no]],
             obj = rv$akdeList[[sim_no]],
             tau_p = tau_p,
@@ -1314,71 +1314,71 @@ mod_tab_hrange_server <- function(id, rv) {
     
     comparing_data <- reactive({
       
-      set_id <- 1
-      if (!is.null(rv$hr_nsim)) set_id <- rv$hr_nsim
-      
-      dat <- rv$simList[[set_id]]
-      seed <- rv$seedList[[set_id]]
+      req(rv$simList, rv$seedList, rv$hr$dur, rv$hr$dti)
       
       dur <- rv$hr$dur$value %#% rv$hr$dur$unit
       dti <- rv$hr$dti$value %#% rv$hr$dti$unit
       t_new <- seq(0, round(dur, 0), by = round(dti, 0))[-1]
       
-      if (rv$data_type == "simulated") {
-        fit <- fitA <- rv$modList[[1]]
-        if (rv$grouped) fitB <- rv$modList[[2]]
-      }
+      is_compare <- "compare" %in% rv$which_meta
+      if (is_compare) req(rv$groups)
       
-      if (rv$add_ind_var) {
-        req(rv$meanfitList)
-        
-        fit <- simulate_seeded(rv$meanfitList[["All"]], seed)
-        
-        # Recenter to 0,0:
-        fit$mu[["x"]] <- 0
-        fit$mu[["y"]] <- 0
-        
-      } else {
-        fit <- prepare_mod(
-          tau_p = rv$tau_p[[1]][2, ],
-          tau_v = rv$tau_v[[1]][2, ],
-          sigma = rv$sigma[[1]][2, ],
-          mu = rv$mu[[1]])
-        
-      }
-      
-      if ("compare" %in% rv$which_meta) {
-        req(rv$groups)
-        
-        get_group <- function(seed, groups) {
-          if (as.character(seed) %in% groups[["A"]]) { 
-            return("A") } else { return("B") }
+      .group_of <- function(seed) {
+        if (!is_compare) return("All")
+        if (as.character(seed) %in% rv$groups[[2]][["A"]]) {
+          return("A")
         }
-        
-        group <- get_group(seed, rv$groups[[2]])
-        rv$hr$groups <- stats::setNames(list(seed), group)
+        return("B")
+      }
+      
+      .fit_for <- function(group, seed) {
         
         if (rv$add_ind_var) {
+          req(rv$meanfitList)
           fit <- simulate_seeded(rv$meanfitList[[group]], seed)
           
           # Recenter to 0,0:
           fit$mu[["x"]] <- 0
           fit$mu[["y"]] <- 0
           
-        } else {
-          fit <- prepare_mod(
-            tau_p = rv$tau_p[[group]][2, ],
-            tau_v = rv$tau_v[[group]][2, ],
-            sigma = rv$sigma[[group]][2, ],
-            mu = rv$mu[[group]])
+          return(fit)
         }
+        
+        return(prepare_mod(
+          tau_p = rv$tau_p[[group]][2, ],
+          tau_v = rv$tau_v[[group]][2, ],
+          sigma = rv$sigma[[group]][2, ],
+          mu = rv$mu[[group]]))
       }
       
+      out <- vector("list", length(rv$simList))
+      grp <- list(A = character(0), B = character(0))
+      
       # Fill in the gaps of original dataset + new duration:
-      sim <- ctmm::simulate(dat, fit, t = t_new, seed = seed)
-      sim <- pseudonymize(sim)
-      sim$index <- 1:nrow(sim)
-      return(list(sim))
+      
+      for (i in seq_along(rv$simList)) {
+        
+        seed <- rv$seedList[[i]]
+        group <- .group_of(seed)
+        
+        if (is_compare) {
+          grp[[group]] <- c(grp[[group]], as.character(seed))
+        }
+        
+        sim <- ctmm::simulate(
+          rv$simList[[i]],
+          .fit_for(group, seed),
+          t = t_new, seed = seed)
+        
+        sim <- pseudonymize(sim)
+        sim$index <- seq_len(nrow(sim))
+        out[[i]] <- sim
+      }
+      
+      names(out) <- as.character(unlist(rv$seedList))
+      
+      return(list(simList = out,
+                  groups = if (is_compare) grp else NULL))
       
     }) %>% # end of reactive, comparing_data()
       bindCache(rv$hr$dur,
@@ -1436,9 +1436,6 @@ mod_tab_hrange_server <- function(id, rv) {
     
     observe({
       req(rv$simList, rv$simfitList)
-      
-      set_id <- 1
-      if (!is.null(rv$hr_nsim)) set_id <- rv$hr_nsim
       
       # Capture new sampling duration and interval:
       
@@ -1509,7 +1506,8 @@ mod_tab_hrange_server <- function(id, rv) {
       
       start <- Sys.time()
       dat <- comparing_data()
-      rv$hr$simList <- dat
+      rv$hr$simList <- dat$simList
+      rv$hr$groups <- dat$groups
       time_hr <- difftime(Sys.time(), start, units = "sec")
       
       msg_log(
@@ -1544,6 +1542,18 @@ mod_tab_hrange_server <- function(id, rv) {
       
       loading_modal("Estimating new home range")
       
+      if (is.null(rv$hr$fitList) ||
+          inherits(rv$hr$fitList, "error")) {
+        
+        msg_log(
+          style = "danger",
+          message = paste0("Model fit ", msg_danger("failed"), "."),
+          detail = "Please select a different sampling design.")
+        
+        shinybusy::remove_modal_spinner()
+        return(NULL)
+      }
+      
       rv$N1_new <- N <- extract_dof(rv$hr$fitList, "area")
       
       if (all(N < 5)) {
@@ -1573,11 +1583,31 @@ mod_tab_hrange_server <- function(id, rv) {
         
         
         akde_new <- estimating_hr_new()
-        names(rv$hr$simList) <- rv$seedList[[set_id]]
+        
+        if (is.null(akde_new) || !length(akde_new)) {
+          
+          shinyalert::shinyalert(
+            type = "error",
+            title = "Error",
+            text = tagList(p(
+              style = "text-align: justify !important;",
+              "Home range estimation failed for the modified",
+              "sampling design.")),
+            html = TRUE, size = "s")
+          
+          msg_log(
+            style = "danger",
+            message = paste0("Estimation ",
+                             msg_danger("failed"), "."),
+            detail = "Please select a different sampling design.")
+          
+          shinybusy::remove_modal_spinner()
+          return(NULL)
+        }
         
         truthList <- get_expected_area(
           data = rv$hr$simList,
-          seed = rv$seedList[[set_id]],
+          seed = rv$seedList,
           sigma = rv$sigma,
           
           ind_var = rv$add_ind_var,
@@ -1585,77 +1615,97 @@ mod_tab_hrange_server <- function(id, rv) {
           
           grouped = rv$grouped,
           groups = if (rv$grouped) rv$hr$groups else NULL)
-        truth <- truthList[[1]]$area
         
-        tmpsumm <- summary(akde_new[[1]])
-        tmpname <- rownames(tmpsumm$CI)
-        tmpunit <- extract_units(tmpname[grep('^area', tmpname)])
+        out_est <- data.frame(seed = numeric(0),
+                              lci = numeric(0),
+                              est = numeric(0),
+                              uci = numeric(0),
+                              unit = character(0))
+        out_err <- data.frame(seed = numeric(0),
+                              lci = numeric(0),
+                              est = numeric(0),
+                              uci = numeric(0))
         
-        out_est <- c(
-          "lci" = tmpsumm$CI[1], 
-          "est" = tmpsumm$CI[2], 
-          "uci" = tmpsumm$CI[3]) 
-        
-        out_err <- c( 
-          "lci" = ((out_est[[1]] %#% tmpunit) - truth) / truth, 
-          "est" = ((out_est[[2]] %#% tmpunit) - truth) / truth, 
-          "uci" = ((out_est[[3]] %#% tmpunit) - truth) / truth) 
-        
-        if (is.null(rv$hr_nsim)) set_id <- 1
-        else set_id <- rv$hr_nsim
-        
-        out_est <- data.frame(seed = rv$seedList[[set_id]],
-                              lci = out_est[[1]], 
-                              est = out_est[[2]], 
-                              uci = out_est[[3]], 
-                              unit = tmpunit)
-        out_err <- data.frame(seed = rv$seedList[[set_id]],
-                              lci = out_err[[1]], 
-                              est = out_err[[2]], 
-                              uci = out_err[[3]])
-        
-        group <- "All"
-        if (rv$grouped) {
-          get_group <- function(seed, groups) {
-            if (as.character(seed) %in% groups[["A"]]) { 
-              return("A") } else { return("B") }
+        for (i in seq_along(rv$hr$simList)) {
+          
+          seed <- rv$seedList[[i]]
+          
+          group <- "All"
+          if (rv$grouped) {
+            group <- if (as.character(seed) %in%
+                         rv$hr$groups[["A"]]) "A" else "B"
           }
-          group <- get_group(rv$seedList[[set_id]], rv$groups[[2]])
+          
+          truth <- truthList[[as.character(seed)]]$area
+          
+          tmpsumm <- tryCatch(summary(akde_new[[i]]),
+                              error = function(e) NULL)
+          
+          invalid <- is.null(akde_new[[i]]) ||
+            is.null(tmpsumm) ||
+            length(tmpsumm) == 0 ||
+            isTRUE(any(tmpsumm[[1]] == 0)) ||
+            !isTRUE(is.finite(truth))
+          
+          if (invalid) {
+            
+            out_est <- dplyr::add_row(
+              out_est, seed = seed,
+              lci = NA, est = NA, uci = NA, unit = NA)
+            out_err <- dplyr::add_row(
+              out_err, seed = seed,
+              lci = NA, est = NA, uci = NA)
+            
+          } else {
+            
+            tmpname <- rownames(tmpsumm$CI)
+            tmpunit <- extract_units(
+              tmpname[grep("^area", tmpname)])
+            
+            out_est <- dplyr::add_row(
+              out_est, seed = seed,
+              lci = tmpsumm$CI[1],
+              est = tmpsumm$CI[2],
+              uci = tmpsumm$CI[3],
+              unit = tmpunit)
+            out_err <- dplyr::add_row(
+              out_err, seed = seed,
+              lci = ((tmpsumm$CI[1] %#% tmpunit) - truth) / truth,
+              est = ((tmpsumm$CI[2] %#% tmpunit) - truth) / truth,
+              uci = ((tmpsumm$CI[3] %#% tmpunit) - truth) / truth)
+          }
+          
+          if (rv$add_ind_var) {
+            tau_p <- extract_pars(
+              simulate_seeded(rv$meanfitList[[group]], seed),
+              "position")[[1]]
+            tau_v <- extract_pars(
+              simulate_seeded(rv$meanfitList[[group]], seed),
+              "velocity")[[1]]
+            sigma <- extract_pars(
+              simulate_seeded(rv$meanfitList[[group]], seed),
+              "sigma")[[1]]
+          } else {
+            tau_p <- rv$tau_p[[group]]
+            tau_v <- rv$tau_v[[group]]
+            sigma <- rv$sigma[[group]]
+          }
+          
+          rv$hr$tbl <<- rbind(
+            rv$hr$tbl,
+            .build_tbl(
+              data_type = "Modified",
+              target = "hr",
+              group = if (rv$grouped) group else NA,
+              data = rv$hr$simList[[i]],
+              seed = seed,
+              obj = akde_new[[i]],
+              tau_p = tau_p,
+              tau_v = tau_v,
+              sigma = sigma,
+              area = out_est[i, ],
+              area_error = out_err[i, ]))
         }
-        
-        if (rv$add_ind_var) {
-          tau_p <- extract_pars(
-            simulate_seeded(rv$meanfitList[[group]],
-                            rv$seedList[[set_id]]),
-            "position")[[1]]
-          tau_v <- extract_pars(
-            simulate_seeded(rv$meanfitList[[group]],
-                            rv$seedList[[set_id]]),
-            "velocity")[[1]]
-          sigma <- extract_pars(
-            simulate_seeded(rv$meanfitList[[group]],
-                            rv$seedList[[set_id]]),
-            "sigma")[[1]]
-        } else {
-          tau_p <- rv$tau_p[[group]]
-          tau_v <- rv$tau_v[[group]]
-          sigma <- rv$sigma[[group]]
-        }
-        
-        rv$hr$tbl <<- rbind(
-          rv$hr$tbl, 
-          .build_tbl(
-            data_type = "Modified",
-            target = "hr",
-            group = group,
-            data = rv$hr$simList[[1]],
-            seed = rv$seedList[[set_id]],
-            obj = akde_new[[1]],
-            tau_p = tau_p,
-            tau_v = tau_v,
-            sigma = sigma,
-            area = out_est[1, ],
-            area_error = out_err[1, ]))
         
         rv$hrEst_new <- out_est
         rv$hrErr_new <- out_err
@@ -1663,7 +1713,7 @@ mod_tab_hrange_server <- function(id, rv) {
         rv$is_analyses <- TRUE
         rv$hr$akdeList <- akde_new
         time_hr <- difftime(Sys.time(), start_est, units = "sec")
-        rv$time[["hr"]][[2]] <- rv$time[["hr"]][[2]] + 
+        rv$time[["hr"]][[2]] <- rv$time[["hr"]][[2]] +
           difftime(Sys.time(), start, units = "sec")[[1]]
         
         msg_log(
@@ -1683,7 +1733,7 @@ mod_tab_hrange_server <- function(id, rv) {
     ## Plotting home range: -----------------------------------------------
     
     output$hrPlot <- ggiraph::renderGirafe({
-      req(rv$is_analyses, 
+      req(rv$is_analyses,
           rv$simList, length(rv$akdeList) > 0)
       
       req(length(rv$simList) == length(rv$akdeList))
@@ -1705,13 +1755,13 @@ mod_tab_hrange_server <- function(id, rv) {
       
       if (is.null(rv$akdeList[[nsim]])) {
         ud <- ggplot2::ggplot() +
-            ggtext::geom_richtext(
-              mapping = ggplot2::aes(x = 1, y = 1),
-              size = 5,
-              color = "grey50",
-              fill = NA, label.color = NA,
-              label = paste0("[Effective sample size *too low*]")) + 
-            ggplot2::theme_void()
+          ggtext::geom_richtext(
+            mapping = ggplot2::aes(x = 1, y = 1),
+            size = 5,
+            color = "grey50",
+            fill = NA, label.color = NA,
+            label = paste0("[Effective sample size *too low*]")) +
+          ggplot2::theme_void()
         
       } else {
         
@@ -1720,12 +1770,13 @@ mod_tab_hrange_server <- function(id, rv) {
                                  rv$akdeList[[nsim]],
                                  truth))
         
-        if (!is.null(rv$hr$akdeList)) {
+        if (!is.null(rv$hr$akdeList) &&
+            length(rv$hr$akdeList) >= nsim) {
           req(rv$hr$simList, rv$hr$akdeList)
           ext <- ctmm::extent(list(rv$simList[[nsim]],
                                    rv$akdeList[[nsim]],
-                                   rv$hr$simList,
-                                   rv$hr$akdeList[[1]],
+                                   rv$hr$simList[[nsim]],
+                                   rv$hr$akdeList[[nsim]],
                                    truth))
         }
         
@@ -1777,9 +1828,13 @@ mod_tab_hrange_server <- function(id, rv) {
         show_locations <- ifelse(input$hr_locations_new, TRUE, FALSE)
       }
       
+      req(length(rv$hr$simList) >= nsim,
+          length(rv$hr$akdeList) >= nsim)
+      req(rv$hr$akdeList[[nsim]])
+      
       # Rendering home range estimate plot:
       truthList <- get_expected_area(
-        data = rv$hr$simList[[1]],
+        data = rv$hr$simList[[nsim]],
         seed = rv$seedList[[nsim]],
         sigma = rv$sigma,
         
@@ -1790,16 +1845,16 @@ mod_tab_hrange_server <- function(id, rv) {
         groups = if (rv$grouped) rv$hr$groups else NULL)
       truth <- truthList[[1]]$data
       
-      ext <- ctmm::extent(list(rv$simList[[nsim]], 
-                               rv$hr$simList[[1]],
-                               rv$akdeList[[nsim]], 
-                               rv$hr$akdeList[[1]]))
+      ext <- ctmm::extent(list(rv$simList[[nsim]],
+                               rv$hr$simList[[nsim]],
+                               rv$akdeList[[nsim]],
+                               rv$hr$akdeList[[nsim]]))
       
       ud_sim <- plotting_hr(
         input1 = list(data = rv$simList[[nsim]],
                       ud = rv$akdeList[[nsim]]),
-        input2 = list(data = rv$hr$simList[[1]], 
-                      ud = rv$hr$akdeList[[1]]),
+        input2 = list(data = rv$hr$simList[[nsim]],
+                      ud = rv$hr$akdeList[[nsim]]),
         truth = truth,
         show_truth = show_truth,
         show_locations = show_locations,
@@ -1883,7 +1938,7 @@ mod_tab_hrange_server <- function(id, rv) {
         area_err_max = "95% UCI")
       
       nms_sizes <- reactable::colGroup(
-        name = "Sample sizes", 
+        name = "Sample sizes",
         columns = c("n", "N1"))
       nms_error <- reactable::colGroup(
         name = "Home range",
@@ -2013,7 +2068,7 @@ mod_tab_hrange_server <- function(id, rv) {
       req(rv$active_tab == 'hr', rv$simList)
       
       mod_blocks_server(
-        id = "hrBlock_n", 
+        id = "hrBlock_n",
         rv = rv, data = rv$simList,
         type = "n",
         options = list(rightBorder = FALSE,
@@ -2024,19 +2079,19 @@ mod_tab_hrange_server <- function(id, rv) {
     observe({
       req(rv$active_tab == 'hr',
           rv$simList, rv$simfitList)
-
+      
       mod_blocks_server(
         id = "hrBlock_N",
         rv = rv, data = rv$simList, obj = rv$simfitList,
         type = "N", name = "area")
-
+      
     }) # end of observe
-
+    
     observe({
       req(rv$active_tab == 'hr', rv$hr$simList)
       
       mod_blocks_server(
-        id = "hrBlock_n_new", 
+        id = "hrBlock_n_new",
         rv = rv, data = rv$hr$simList,
         type = "n",
         options = list(rightBorder = FALSE,
@@ -2092,16 +2147,16 @@ mod_tab_hrange_server <- function(id, rv) {
       get_replicate <- tbl[rv$hr_nsim, ]$replicate
       
       output$hrBlock_replicates <- renderUI({
-
+        
         parBlock(
           icon = "clone",
           header = "Replicate",
           value = get_replicate)
-
+        
       }) # end of renderUI, "hrBlock_replicates"
-
+      
     }) # end of observe
-  
+    
     ## Home range outputs: ------------------------------------------------
     
     observe({
@@ -2134,30 +2189,34 @@ mod_tab_hrange_server <- function(id, rv) {
     }) # end of observe
     
     observe({
-      req(rv$hr$simList, rv$hr$akdeList, 
+      req(rv$hr$simList, rv$hr$akdeList,
           rv$hrEst_new,
-          rv$hrErr_new)
+          rv$hrErr_new,
+          rv$hr_nsim)
+      
+      nsim <- .clamp(as.integer(rv$hr_nsim),
+                     min = 1, max = nrow(rv$hrEst_new))
       
       mod_blocks_server(
         id = "hrBlock_est_new",
         rv = rv, type = "hr", name = "hrEst_new",
-        class = "cl-mdn")
-
+        get_id = nsim, class = "cl-mdn")
+      
       mod_blocks_server(
         id = "hrBlock_err_new",
         rv = rv, type = "hr", name = "hrErr_new",
-        class = "cl-mdn")
-
+        get_id = nsim, class = "cl-mdn")
+      
     }) # end of observe
-
+    
     # HELP TOUR & MODALS --------------------------------------------------
     ## Help tour (sampling design): ---------------------------------------
-
+    
     observe({
-
+      
       element <- intro <- character(0)
       element <- c(element, "#Tour_main")
-
+      
       intro <- c(
         intro,
         HTML(paste(
@@ -2166,7 +2225,7 @@ mod_tab_hrange_server <- function(id, rv) {
           span("Modify", class = "cl-sea"), "button",
           "to adjust the sampling design."))
       )
-
+      
       # element <- c(element, "#hr_intro")
       #
       # intro <- c(
@@ -2174,11 +2233,11 @@ mod_tab_hrange_server <- function(id, rv) {
       #   HTML(paste(
       #     "hr_intro."))
       # )
-
+      
       tour <- data.frame(element = element,
                          intro = intro,
                          stringsAsFactors = FALSE)
-
+      
       rintrojs::introjs(
         session = session,
         options = list(
@@ -2191,23 +2250,23 @@ mod_tab_hrange_server <- function(id, rv) {
         ),
         events = list(onbeforechange =
                         rintrojs::readCallback('switchTabs')))
-
+      
     }) %>% # end of observe,
       bindEvent(input$hrHelp_schedule)
-
+    
     ## Help modal (biases): -----------------------------------------------
-
+    
     observe({
-
+      
       shiny::showModal(
         shiny::modalDialog(
           title = h4(span("Home range", class = "cl-sea"),
                      "estimation:"),
-
+          
           fluidRow(
             style = paste("margin-right: 20px;",
                           "margin-left: 20px;"),
-
+            
             p("As animal movement",
               "is inherently", span("autocorrelated", class = "cl-sea-d"),
               "(locations are similar as a function of space and",
@@ -2216,66 +2275,66 @@ mod_tab_hrange_server <- function(id, rv) {
                    class = "cl-sea"),
               "are the most appropriate method for",
               span("home range", class = "cl-sea-d"), "estimation."),
-
+            
             h4(style = "margin-top: 30px;", "For more information:"),
-
+            
             p(style = "font-family: var(--monosans);",
               "- Silva, I., Fleming, C. H., Noonan, M. J., Alston, J.,",
               "Folta, C., Fagan, W. F., & Calabrese, J. M. (2022).",
               "Autocorrelation-informed home range estimation: A review",
               "and practical guide. Methods in Ecology and Evolution,",
               "13(3), 534-544."),
-
+            
             p(style = "font-family: var(--monosans);",
               "- Calabrese, J. M., Fleming, C. H., & Gurarie, E. (2016).",
               "ctmm: An R package for analyzing animal relocation data",
               "as a continuous-time stochastic process. Methods in",
               "Ecology and Evolution, 7(9), 1124-1132.")
-
+            
           ), # end of fluidRow
-
+          
           footer = modalButton("Dismiss"),
           size = "m")) # end of modal
-
+      
     }) %>% # end of observe,
       bindEvent(input$hrHelp_method)
-
+    
     observe({
-
+      
       out_sims <- ""
-
+      
       shiny::showModal(
         shiny::modalDialog(
           title = h4(
             "How much", span("uncertainty", class = "cl-sea"),
             "is associated with our estimate(s)?"),
-
+          
           fluidRow(
             style = paste("margin-right: 20px;",
                           "margin-left: 20px;"),
-
+            
             p("Estimating an home range with AKDEs",
               "allows for the calculation of the 95% confidence",
               "intervals on the area estimate.",
               "Ideally, we want narrow confidence intervals."),
-
+            
             p("However, the quality of these estimates and CIs",
               "depend on the movement model chosen,",
               "emphasizing the significance of visual analysis",
               "and evaluation of the effective sample sizes."),
-
+            
             p("Here, for a single simulation, we calculate the",
               "relative error of both the",
               span("point estimate", class = "cl-sea-d"), "and",
               span("95% confidence intervals", class = "cl-sea-d"),
               "in relation to the truth:"),
-
+            
             withMathJax(
               paste0("$$\\small{\\text{Error (%)}",
                      " = \\frac{\\text{estimate}-\\text{truth}}",
                      "{\\text{truth}}\\times 100}$$")
             ),
-
+            
             if (!is.null(rv$simList)) {
               if (length(rv$simList) > 1) {
                 p("For multiple simulations, we calculate the",
@@ -2289,24 +2348,24 @@ mod_tab_hrange_server <- function(id, rv) {
                   "estimate).")
               }
             },
-
+            
             p("This expected error decreases as",
               span("sampling duration", class = "cl-sea"),
               "increases, and is ultimately dependent on the",
               span("position autocorrelation",
                    wrap_none("(\u03C4", tags$sub("p"), ")"),
                    "timescale.", class = "cl-sea-d"))
-
+            
           ), # end of fluidRow
-
+          
           footer = modalButton("Dismiss"),
           size = "m")) # end of modal
-
+      
     }) %>% # end of observe,
       bindEvent(input$hrHelp_bias)
-
+    
     # MISC ----------------------------------------------------------------
-
+    
     output$out_time_hr <- renderText({
       req(rv$time[["hr"]][[1]] > 0)
       
@@ -2314,29 +2373,29 @@ mod_tab_hrange_server <- function(id, rv) {
       out_txt <- paste0("Initial sampling design took approximately ",
                         out$value, " ", out$unit, ".")
       out_txt
-
+      
     }) # end of renderText, "time_hr"
-
+    
     output$out_time_hr_new <- renderText({
       req(rv$time[["hr"]][[2]] > 0, rv$hr$akdeList)
-
+      
       out <- fix_unit(rv$time[["hr"]][[2]], "seconds", convert = TRUE)
       out_txt <- paste0("New sampling design took approximately ",
                         out$value, " ", out$unit, ".")
       out_txt
-
+      
     }) # end of renderText, "time_hr_new"
-
+    
     output$out_time_hr_total <- renderText({
       req(rv$time[["hr"]][[2]] > 0, rv$hr$akdeList)
-
+      
       total_time <- rv$time[["hr"]][[1]] + rv$time[["hr"]][[2]]
-
+      
       out <- fix_unit(total_time, "seconds", convert = TRUE)
       out_txt <- paste0("... In total, this section took ",
                         out$value, " ", out$unit, ".")
       out_txt
-
+      
     }) # end of renderText, "time_hr_total"
     
   }) # end of moduleServer

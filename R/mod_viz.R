@@ -1,37 +1,38 @@
 #' comp_viz UI Function
-#'
+#' 
 #' @description A shiny Module.
-#'
 #' @param id,input,output,session Internal parameters for {shiny}.
-#'
+#' 
 #' @noRd
-#'
+#' 
 #' @importFrom shiny NS tagList
 mod_viz_ui <- function(id) {
   ns <- NS(id)
   tagList(
-
+    
     tabsetPanel(
       id = ns("vizTabs_data"),
-
+      
       tabPanel(
         value = ns("vizPanel_all"),
         title = tagList(
           icon("paw", class = "cl-sea"),
           span("Dataset", class = "ttl-panel")
         ),
-
+        
         p(style = "margin-top: 10px;"),
-        div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-7",
-            reactable::reactableOutput(ns("vizTable_all"))
-        ),
-
-        div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-5",
-            ggiraph::girafeOutput(
-              outputId = ns("vizPlot_all"),
-              width = "100%", height = "100%")
-        )
-
+        fluidRow(
+          div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-7",
+              reactable::reactableOutput(ns("vizTable_all"))
+          ),
+          
+          div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-5",
+              ggiraph::girafeOutput(
+                outputId = ns("vizPlot_all"),
+                width = "100%", height = "100%")
+          )
+        ) # end of fluidRow
+        
       ), # end of panels (1 out of 5)
       
       tabPanel(
@@ -40,13 +41,15 @@ mod_viz_ui <- function(id) {
           icon("object-ungroup", class = "cl-jgl"),
           span("Groups", class = "ttl-panel cl-jgl")
         ),
-        div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-12",
-            p(style = "margin-top: 10px;"),
-            uiOutput(ns("select_groups")),
-            uiOutput(ns("selectUI_legend_groups")))
+        fluidRow(
+          div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-12",
+              p(style = "margin-top: 10px;"),
+              uiOutput(ns("select_groups")),
+              uiOutput(ns("selectUI_legend_groups")))
+        ) # end of fluidRow
         
       ), # end of panels (2 out of 5)
-
+      
       tabPanel(
         value = ns("vizPanel_individual"),
         title = tagList(
@@ -55,29 +58,31 @@ mod_viz_ui <- function(id) {
         ),
         
         p(style = "margin-top: 10px;"),
-        div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-6",
-            
-            shiny::selectizeInput(
-              inputId = ns("vizInput_id"),
-              label = "Individual ID:",
-              choices = "",
-              selected = NULL,
-              multiple = FALSE,
-              options = list(
-                placeholder = "Pick an individual",
-                onInitialize = I('function() { this.setValue(""); }'))
-            ),
-            
-            ggiraph::girafeOutput(
-              outputId = ns("vizPlot_id"),
-              width = "100%", height = "100%")
-        ),
-
-        div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-6",
-            reactable::reactableOutput(ns("vizTable_id")),
-            uiOutput(ns("vizTable_showVars"))
-        )
-
+        fluidRow(
+          div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-6",
+              
+              shiny::selectizeInput(
+                inputId = ns("vizInput_id"),
+                label = "Individual ID:",
+                choices = "",
+                selected = NULL,
+                multiple = FALSE,
+                options = list(
+                  placeholder = "Pick an individual",
+                  onInitialize = I('function() { this.setValue(""); }'))
+              ),
+              
+              ggiraph::girafeOutput(
+                outputId = ns("vizPlot_id"),
+                width = "100%", height = "100%")
+          ),
+          
+          div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-6",
+              reactable::reactableOutput(ns("vizTable_id")),
+              uiOutput(ns("vizTable_showVars"))
+          )
+        ) # end of fluidRow
+        
       ), # end of panels (3 out of 5)
       
       tabPanel(
@@ -102,39 +107,41 @@ mod_viz_ui <- function(id) {
         ),
         
         p(),
-        div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-8",
-            ggiraph::girafeOutput(
-              outputId = ns("vizPlot_svf"),
-              width = "100%", height = "100%")),
-
-        div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-4",
-            column(
-              width = 12, align = "center",
-              p(),
-              shiny::sliderInput(
-                ns("vizInput_fraction"),
-                label = "Proportion of variogram plotted:",
-                min = 0, max = 100, value = 50, step = 5,
-                post = "%",
-                width = "100%"),
-              p(),
-              shinyWidgets::awesomeCheckbox(
-                inputId = ns("vizInput_add_fit"),
-                label = span(
-                  "Add", span("model fit", class = "cl-sea"),
-                  "to variogram", icon("wrench")),
-                value = FALSE),
-              p()
-            ))
-
+        fluidRow(
+          div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-8",
+              ggiraph::girafeOutput(
+                outputId = ns("vizPlot_svf"),
+                width = "100%", height = "100%")),
+          
+          div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-4",
+              column(
+                width = 12, align = "center",
+                p(),
+                shiny::sliderInput(
+                  ns("vizInput_fraction"),
+                  label = "Proportion of variogram plotted:",
+                  min = 0, max = 100, value = 50, step = 5,
+                  post = "%",
+                  width = "100%"),
+                p(),
+                shinyWidgets::awesomeCheckbox(
+                  inputId = ns("vizInput_add_fit"),
+                  label = span(
+                    "Add", span("model fit", class = "cl-sea"),
+                    "to variogram", icon("wrench")),
+                  value = FALSE),
+                p()
+              ))
+        ) # end of fluidRow
+        
       ) # end of panels (5 out of 5)
     ) # end of tabs
-
+    
   )
 }
 
 #' comp_viz Server Functions
-#'
+#' 
 #' @noRd
 mod_viz_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
@@ -200,7 +207,11 @@ mod_viz_server <- function(id, rv) {
         options = list(
           `actions-box` = TRUE,
           size = 10,
-          `selected-text-format` = "count > 3"
+          `selected-text-format` = "count > 3",
+          # The menu is sized to the longest column name, which can
+          # be wider than the column holding it. Rendering it on
+          # <body> keeps it out of this layout entirely.
+          container = "body"
         ), multiple = TRUE)
       
     }) # end of renderUI // vizTable_showVars
@@ -263,8 +274,8 @@ mod_viz_server <- function(id, rv) {
     observe({
       req(rv$active_tab, rv$is_valid)
       req(rv$active_tab == 'data_select' ||
-         rv$active_tab == 'data_upload')
-        
+            rv$active_tab == 'data_upload')
+      
       shinyjs::hide(id = "vizInput_add_fit")
       if (!is.null(rv$fitList) && !is.null(rv$svfList[[1]]$fit)) 
         shinyjs::show(id = "vizInput_add_fit")
@@ -292,7 +303,7 @@ mod_viz_server <- function(id, rv) {
             tabselected <- "comp_viz_selected-vizPanel_individual"
         }
       }
-        
+      
       req(tabselected)
       updateTabsetPanel(
         session,
@@ -306,18 +317,18 @@ mod_viz_server <- function(id, rv) {
       req(rv$datList)
       
       shiny::updateSelectizeInput(
-          session,
-          inputId = "vizInput_id",
-          label = "Individual ID:",
-          choices = names(rv$datList),
-          selected = names(rv$datList)[[1]])
+        session,
+        inputId = "vizInput_id",
+        label = "Individual ID:",
+        choices = names(rv$datList),
+        selected = names(rv$datList)[[1]])
       
     }) %>% # end of observe,
       bindEvent(rv$datList)
     
     observe({
       req(rv$active_tab == 'data_upload' ||
-          rv$active_tab == 'data_select')
+            rv$active_tab == 'data_select')
       
       if (length(rv$id) == 1) shinyjs::hide(id = "vizInput_id")
       else shinyjs::show(id = "vizInput_id")
@@ -416,7 +427,7 @@ mod_viz_server <- function(id, rv) {
         area_B <- -2 * log(0.05) * pi * sig_B 
         
         v_A <- sqrt((rv$sigma[["A"]]$value[[2]] %#%
-                     rv$sigma[["A"]]$unit[[2]]) * pi/2) / 
+                       rv$sigma[["A"]]$unit[[2]]) * pi/2) / 
           sqrt(prod((rv$tau_v[["A"]]$value[[2]] %#% 
                        rv$tau_v[["A"]]$unit[[2]]), 
                     (rv$tau_p[["A"]]$value[[2]] %#%
@@ -554,7 +565,7 @@ mod_viz_server <- function(id, rv) {
       req(length(rv$groups[[1]][["A"]]) > 0,
           length(rv$groups[[1]][["B"]]) > 0)
       
-      out <- get_meta_inputs()
+      get_meta_inputs()
       
     }) # %>% bindEvent(rv$which_question)
     
@@ -633,7 +644,7 @@ mod_viz_server <- function(id, rv) {
     
     # PLOTS -------------------------------------------------------------
     ## Rendering all data (xy): -----------------------------------------
-
+    
     observe({
       rv$status <- TRUE
     }) %>% bindEvent(input$vizPlot_all_selected)
@@ -641,27 +652,27 @@ mod_viz_server <- function(id, rv) {
     output$vizPlot_all <- ggiraph::renderGirafe({
       if (rv$active_tab == 'data_select') req(rv$data_type == "selected")
       if (rv$active_tab == 'data_upload') req(rv$data_type == "uploaded")
-
+      
       req(rv$datList)
-        
+      
       datList <- rv$datList
       newdat.all <- telemetry_as_df(datList)
       
       req(all(!is.na(newdat.all$x),
               !is.na(newdat.all$y)))
-
+      
       yrange <- diff(range(newdat.all$y))
       xrange <- diff(range(newdat.all$x))
-
+      
       yrange_factor <- ifelse(yrange < 1.5 * xrange, 0.3,
                               ifelse(yrange < 2 * xrange, 0.5, 0))
       xrange_factor <- ifelse(xrange < 2 * yrange, 0.5, 0)
-
+      
       ymin <- min(newdat.all$y) - yrange * yrange_factor
       ymax <- max(newdat.all$y) + yrange * yrange_factor
       xmin <- min(newdat.all$x) - xrange * xrange_factor
       xmax <- max(newdat.all$x) + xrange * xrange_factor
-
+      
       id <- NULL
       if (!is.null(rv$id)) {
         if (length(rv$id) > 1) id <- rv$id
@@ -679,7 +690,7 @@ mod_viz_server <- function(id, rv) {
           size = 1.2) +
         ggplot2::labs(x = "x coordinate",
                       y = "y coordinate") +
-
+        
         ggplot2::scale_x_continuous(
           labels = scales::comma,
           limits = c(xmin, xmax)) +
@@ -687,7 +698,7 @@ mod_viz_server <- function(id, rv) {
           labels = scales::comma,
           limits = c(ymin, ymax)) +
         ggplot2::scale_color_grey() +
-
+        
         theme_movedesign(font_available = rv$is_font) +
         ggplot2::theme(legend.position = "none")
       
@@ -709,7 +720,7 @@ mod_viz_server <- function(id, rv) {
     }) # end of renderGirafe
     
     ## Rendering individual data (xy): ----------------------------------
-
+    
     output$vizPlot_id <- ggiraph::renderGirafe({
       if (rv$active_tab == 'data_select') req(rv$data_type == "selected")
       if (rv$active_tab == 'data_upload') req(rv$data_type == "uploaded")
@@ -757,27 +768,27 @@ mod_viz_server <- function(id, rv) {
           color = .data$t,
           tooltip = .data$t,
           data_id = .data$t)) +
-
+        
         ggplot2::geom_path(alpha = .9) +
         ggiraph::geom_point_interactive(size = 1.2) +
-
+        
         ggplot2::labs(x = "x coordinate",
                       y = "y coordinate") +
-
+        
         ggplot2::scale_x_continuous(
           labels = scales::comma,
           limits = c(xmin, xmax)) +
         ggplot2::scale_y_continuous(
           labels = scales::comma,
           limits = c(ymin, ymax)) +
-
+        
         viridis::scale_color_viridis(
           name = "Tracking time:",
           option = "D", trans = "time",
           breaks = c(min(newdat$t),
                      max(newdat$t)),
           labels = c("Start", "End")) +
-
+        
         theme_movedesign(font_available = rv$is_font) +
         ggplot2::guides(
           color = ggplot2::guide_colorbar(
@@ -816,7 +827,7 @@ mod_viz_server <- function(id, rv) {
       
       m <- length(rv$datList)
       dat <- rv$datList
-
+      
       if (!is.null(rv$id)) {
         if (length(rv$id) == 0) dat <- dat
         else if (length(rv$id) == 1) dat <- dat[1]
@@ -835,7 +846,7 @@ mod_viz_server <- function(id, rv) {
           ggiraph::opts_sizing(rescale = TRUE, width = .75),
           ggiraph::opts_hover(css = paste("fill: #ffbf00;",
                                           "stroke: #ffbf00;"))))
-
+      
     }) # end of renderGirafe // vizPlot_outlier
     
     ## Rendering variogram (svf): ---------------------------------------
@@ -847,7 +858,7 @@ mod_viz_server <- function(id, rv) {
       req(length(rv$svfList) == length(rv$datList[rv$id]))
       
       svf <- rv$svfList
-
+      
       if (!is.null(rv$id)) {
         if (length(rv$id) == 0) svf <- svf
         else if (length(rv$id) == 1) svf <- svf[1]
@@ -874,7 +885,7 @@ mod_viz_server <- function(id, rv) {
     
     # TABLES ------------------------------------------------------------
     ## Table for summary of all individuals: ----------------------------
-
+    
     output$vizTable_all <- reactable::renderReactable({
       req(rv$active_tab %in% c('data_select', 'data_upload'))
       req(rv$datList, rv$which_meta)
@@ -902,7 +913,8 @@ mod_viz_server <- function(id, rv) {
       out_sum[, sum_col1] <- round(out_sum[sum_col1], 1)
       out_sum[, sum_col2] <- round(out_sum[sum_col2], 1)
       out_sum <- dplyr::select(out_sum,
-                               -c(.data$longitude, .data$latitude))
+                               -dplyr::any_of(c("longitude",
+                                                "latitude")))
       
       if (!is.null(rv$fitList)) {
         
@@ -946,12 +958,12 @@ mod_viz_server <- function(id, rv) {
       is_selection <- "multiple"
       if (rv$which_meta == "none") {
         is_selection <- "single"
-        if(length(id) > 1) id <- NULL
+        if (length(id) > 1) id <- NULL
       }
       
       if (rv$which_meta == "compare") {
         if (!is.null(rv$groups[[2]][["A"]]))
-        out_sum <- dplyr::relocate(out_sum, .data$group)
+          out_sum <- dplyr::relocate(out_sum, .data$group)
       }
       
       if (anyNA(id)) id <- NULL
@@ -1023,7 +1035,8 @@ mod_viz_server <- function(id, rv) {
       tmpdat <- NULL
       tmpdat <- tele_to_dt(rv$datList[set_id])
       
-      tmpdat <- tmpdat %>% dplyr::select(input$show_vars)
+      tmpdat <- tmpdat %>%
+        dplyr::select(dplyr::all_of(input$show_vars))
       if (!is.null(tmpdat$timestamp)) {
         tmpdat$timestamp <- as.POSIXct(
           strptime(tmpdat$timestamp, format = "%Y-%m-%d %H:%M"))
@@ -1032,7 +1045,7 @@ mod_viz_server <- function(id, rv) {
       
       format_column <- reactable::colFormat(separators = TRUE,
                                             digits = 3)
-
+      
       reactable::reactable(
         tmpdat,
         compact = FALSE,
@@ -1044,11 +1057,11 @@ mod_viz_server <- function(id, rv) {
         pageSizeOptions = c(5, 10, 20),
         showPageInfo = FALSE,
         minRows = 5,
-
+        
         defaultColDef =
           reactable::colDef(
             headerClass = "rtable_header", align = "right"),
-
+        
         columns = list(
           timestamp = reactable::colDef(minWidth = 150),
           # format = reactable::colFormat(datetime = TRUE)),
@@ -1061,9 +1074,9 @@ mod_viz_server <- function(id, rv) {
           latitude = reactable::colDef(
             minWidth = 90, format = format_column))
       )
-
+      
     }) # end of rendervizTable, "vizTable_id"
-
+    
   }) # end of moduleServer
 }
 

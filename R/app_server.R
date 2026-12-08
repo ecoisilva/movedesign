@@ -281,10 +281,10 @@ app_server <- function(input, output, session) {
   # Number of tags to deploy:
   
   mod_comp_m_server("comp_m_in_hr", rv = rv,
-                    error_threshold = rv$error_threshold,
+                    # error_threshold = rv$error_threshold,
                     set_analysis = "hr")
   mod_comp_m_server("comp_m_in_ctsd", rv = rv,
-                    error_threshold = rv$error_threshold,
+                    # error_threshold = rv$error_threshold,
                     set_analysis = "ctsd")
   
   # Parameters:

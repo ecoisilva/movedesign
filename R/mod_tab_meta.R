@@ -870,7 +870,7 @@ mod_tab_meta_server <- function(id, rv) {
     output$metaUI_summary_footer <- renderUI({
       req(rv$is_meta, rv$which_m)
       
-      if (rv$which_m == "get_all") {
+      if (rv$which_m %in% c("get_all", "get_m")) {
         return(NULL)
         
       } else {
@@ -1027,6 +1027,15 @@ mod_tab_meta_server <- function(id, rv) {
         metaList[["ctsd"]] <- outList[["All"]][["ctsd"]] }
       
       metaList <- metaList[!vapply(metaList, is.null, logical(1))]
+      
+      # if ("Speed & distance" %in% rv$which_question &&
+      #     is.null(outList[["All"]][["ctsd"]])) {
+      #   msg_log(
+      #     style = "danger",
+      #     message = paste(
+      #       msg_danger("Speed"), "meta-analyses unavailable:",
+      #       "fewer than two individuals have valid estimates."))
+      # }
       
       if (length(metaList) == 0) {
         shinybusy::remove_modal_spinner()
@@ -2227,6 +2236,37 @@ mod_tab_meta_server <- function(id, rv) {
           truth_A <- truth_summarized[["A"]]$area
           truth_B <- truth_summarized[["B"]]$area
         }
+        
+        if (rv$add_ind_var) {
+          fit <- rv$meanfitList[[1]]
+          COV <- fit$COV
+          
+          if (!is.null(COV) && all(
+            c("major", "minor") %in% rownames(COV))) {
+            
+            level <- 0.95
+            lambda <- eigen(matrix(
+              as.numeric(fit$sigma),
+              nrow = 2, ncol = 2),
+              symmetric = TRUE,
+              only.values = TRUE)$values
+            lambda <- pmin(pmax(lambda, 0), Inf)
+            sigma_g <- sqrt(prod(lambda))
+            k <- -2 * log(1 - level)
+            area <- k * pi * sigma_g
+            
+            M <- fit$sigma@par[["major"]]
+            m <- fit$sigma@par[["minor"]]
+            lv <- (COV["major", "major"] / M^2 +
+                     COV["minor", "minor"] / m^2 +
+                     2 * COV["major", "minor"] / (M * m)) / 4
+            lv <- max(lv, 0)
+            z <- stats::qnorm(1 - (1 - level) / 2)
+            cov_lci <- area * exp(-z * sqrt(lv))
+            cov_uci <- area * exp(+z * sqrt(lv))
+            
+          }
+        }
       }
       
       if (set_analysis == "ctsd") {
@@ -2325,6 +2365,11 @@ mod_tab_meta_server <- function(id, rv) {
         x_color <- c("black", "#009da0")
       }
       
+      if (!is.na(cov_lci) && !is.na(cov_uci)) {
+        cov_lci <- out$unit[[1]] %#% cov_lci
+        cov_uci <- out$unit[[1]] %#% cov_uci
+      }
+      
       f <- .3
       x_label <- paste0(x_label, out$unit[[1]], ")")
       p.all <- out %>%
@@ -2339,6 +2384,17 @@ mod_tab_meta_server <- function(id, rv) {
                             linewidth = 0.8,
                             linetype = "solid") +
         
+        # { if (!is.na(cov_lci) && !is.na(cov_uci))
+        #   ggplot2::geom_rect(
+        #     data = data.frame(x1 = cov_lci, x2 = cov_uci,
+        #                       y1 = -Inf, y2 = Inf),
+        #     inherit.aes = FALSE,
+        #     mapping = ggplot2::aes(
+        #       xmin = .data$x1, xmax = .data$x2,
+        #       ymin = .data$y1, ymax = .data$y2),
+        #     fill = "black", alpha = 0.10)
+        # } +
+       
         { if (rv$grouped)
           ggplot2::geom_vline(xintercept = truth_A,
                               color = "#77b131",
