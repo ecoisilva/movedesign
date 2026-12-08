@@ -87,10 +87,9 @@ population-level inference. Choose one:
 across all individuals.
 \item \code{"ratio"} - compares the mean between groups
 \code{"A"} and \code{"B"}. Requires \code{groups} to be specified.
-\item \code{NULL} - single-individual inference. Requires
-\code{data} to be a single telemetry object rather than
-a list.
-}}
+}
+
+Single-individual inference is not currently supported.}
 
 \item{add_individual_variation}{Logical. If \code{TRUE}, simulates
 variation by drawing movement parameters from the population

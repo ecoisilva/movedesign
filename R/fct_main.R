@@ -540,10 +540,9 @@ md_simulate <- function(n_individuals = NULL,
 #'       across all individuals.
 #'     \item `"ratio"` - compares the mean between groups
 #'       `"A"` and `"B"`. Requires `groups` to be specified.
-#'     \item `NULL` - single-individual inference. Requires
-#'       `data` to be a single telemetry object rather than
-#'       a list.
 #'   }
+#'
+#'   Single-individual inference is not currently supported.
 #' 
 #' @param add_individual_variation Logical. If `TRUE`, simulates
 #'   variation by drawing movement parameters from the population
@@ -8240,4 +8239,3 @@ read_md <- function(filepath) {
                 design_processed = out$design_processed))
   }
 }
-
