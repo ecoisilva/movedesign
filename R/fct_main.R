@@ -1127,6 +1127,10 @@ md_run <- function(design,
       call. = FALSE)
   }
   
+  if (is.null(design$error_m)) design$error_m <- 0
+  if (is.null(design$prob_failure)) design$prob_failure <- 0
+  if (is.null(design$prob_fixsuccess)) design$prob_fixsuccess <- 1
+  
   start_total <- Sys.time()
   
   if (trace) writeLines(paste0(

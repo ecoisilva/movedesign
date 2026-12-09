@@ -708,18 +708,21 @@
         linewidth = 0.7,
         linetype = "dotted") +
       
+      # Prediction intervals (wide, faint, drawn behind):
+      ggplot2::geom_linerange(
+        ggplot2::aes(ymin = .data$pred_lci,
+                     ymax = .data$pred_uci),
+        show.legend = FALSE,
+        position = ggplot2::position_dodge(width = 0.4),
+        color = "black", linewidth = 3, alpha = 0.18) +
+      
+      # Confidence intervals (narrow, drawn in front):
       ggplot2::geom_linerange(
         ggplot2::aes(ymin = .data$error_mean_lci,
                      ymax = .data$error_mean_uci),
         show.legend = TRUE,
         position = ggplot2::position_dodge(width = 0.4),
-        color = "black", linewidth = 1) +
-      ggplot2::geom_linerange(
-        ggplot2::aes(ymin = .data$pred_lci,
-                     ymax = .data$pred_uci),
-        show.legend = TRUE,
-        position = ggplot2::position_dodge(width = 0.4),
-        color = "black", linewidth = 0.4) +
+        color = "black", linewidth = 1.1, alpha = 0.55) +
       
       ggplot2::geom_point(
         position = ggplot2::position_dodge(width = 0.4),
@@ -728,7 +731,10 @@
       ggplot2::labs(
         title = txt_title,
         x = "Population sample size",
-        y = "Relative error (%)") +
+        y = "Relative error (%)",
+        caption = paste0(
+          "Wide bars: 95% prediction interval  \u2022  ",
+          "Narrow bars: 95% confidence interval")) +
       
       ggplot2::scale_fill_manual(
         name = paste0("Within error threshold (\u00B1",
@@ -807,7 +813,12 @@
         error_lci = error - stats::qt(
           0.975, df = n - 1) * error_sd / sqrt(n),
         error_uci = error + stats::qt(
-          0.975, df = n - 1) * error_sd / sqrt(n)) %>%
+          0.975, df = n - 1) * error_sd / sqrt(n),
+        # Prediction interval:
+        pred_lci = error - stats::qt(
+          0.975, df = n - 1) * error_sd * sqrt(1 + 1 / n),
+        pred_uci = error + stats::qt(
+          0.975, df = n - 1) * error_sd * sqrt(1 + 1 / n)) %>%
       dplyr::rowwise() %>%
       dplyr::mutate(
         within_threshold = 
@@ -863,12 +874,22 @@
           dodge.width = 0.4),
         size = 3.5, color = "grey80", alpha = 0.9) +
       
+      # Prediction intervals (wide):
+      ggplot2::geom_linerange(
+        ggplot2::aes(ymin = .data$pred_lci,
+                     ymax = .data$pred_uci),
+        show.legend = FALSE,
+        position = ggplot2::position_dodge(width = 0.4),
+        linewidth = 3, alpha = 0.18) +
+      
+      # Confidence intervals (narrow):
       ggplot2::geom_linerange(
         ggplot2::aes(ymin = .data$error_lci,
                      ymax = .data$error_uci),
         show.legend = TRUE,
         position = ggplot2::position_dodge(width = 0.4),
-        linewidth = 2.2, alpha = 0.3) +
+        linewidth = 1.1, alpha = 0.55) +
+      
       ggplot2::geom_point(
         position = ggplot2::position_dodge(width = 0.4),
         show.legend = TRUE,
@@ -879,7 +900,10 @@
         subtitle = plot_subtitle,
         x = "<i>Population</i> sample size, <i>m</i>",
         y = "Relative error (%)",
-        color = txt_color) +
+        color = txt_color,
+        caption = paste0(
+          "Wide bars: 95% prediction interval  \u2022  ",
+          "Narrow bars: 95% confidence interval")) +
       
       ggplot2::scale_y_continuous(
         breaks = scales::breaks_pretty(),
