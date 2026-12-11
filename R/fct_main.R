@@ -1,10 +1,11 @@
+
 #' @title Simulate movement data from species parameters
 #' 
 #' @description
 #' Simulates continuous-time movement trajectories based on
 #' user-specified movement parameters. The function is designed to
 #' support study design workflows by generating synthetic tracking data
-#' under specified the movement, sampling, and analytical assumptions.
+#' under the specified movement, sampling, and analytical assumptions.
 #' 
 #' Use this function when you do not have empirical data available.
 #' For workflows grounded in real data, use [md_prepare()] instead,
@@ -117,7 +118,7 @@
 #' ready for study design evaluation without further steps.
 #' 
 #' When `grouped = TRUE`, simulations are generated independently for
-#' each using their own movement parameters but currently share the
+#' each group using its own movement parameters, but currently share the
 #' same sampling parameters (`dur` and `dti`).  Group structure
 #' only affects downstream inference when `which_meta = "ratio"`.
 #' 
@@ -125,7 +126,7 @@
 #' Results are only as informative as the parameters you provide.
 #' Where possible, derive parameters from real tracking data using
 #' [md_prepare()]. Simulations based on arbitrary or weakly justified
-#' parametersvalues may be useful for exploration purposes, but should
+#' parameter values may be useful for exploration purposes, but should
 #' be interpreted with caution in any design or inference context.
 #' 
 #' @return
@@ -568,7 +569,7 @@ md_simulate <- function(n_individuals = NULL,
 #' @param .seed (Optional) Integer. Random seed for reproducibility.
 #'   If `NULL` (default), a seed is chosen automatically and stored
 #'   in the returned object so results can be reproduced later.
-#'   Only needed to be specifiedwhen reproducing Shiny app analyses
+#'   Only needs to be specified when reproducing Shiny app analyses
 #'   in the R console.
 #' 
 #' @details
@@ -1034,7 +1035,7 @@ md_prepare <- function(species = NULL,
 #' @description
 #' The main workhorse of the `movedesign` workflow. Runs one full round
 #' of simulation and analyses to evaluate whether the design meets its
-#' estimation targets. #' Call this function once your design has been
+#' estimation targets. Call this function once your design has been
 #' built using [md_prepare()] for empirical data, or [md_simulate()]
 #' for user-specified parameters.
 #' 
@@ -1571,8 +1572,8 @@ md_merge <- function(x, ...) {
 #' 
 #' The distinction from [md_merge()] is important. [md_merge()]
 #' pools all inputs into one larger dataset (*e.g.*, if each run has
-#' `5` individuals, the output has `10`, and the design corresponds to
-#' a single replicate.
+#' `5` individuals, the output has `10`), and the design corresponds
+#' to a single replicate.
 #' `md_stack()` assigns each run a separate replicate ID:
 #' number of individuals does not accumulate, and population-level
 #' inference is aggregated across replicates.
@@ -3148,7 +3149,7 @@ md_plot <- function(x,
         "% credible interval \u2022 ",
         "Dotted vertical line(s): ", stat,
         "\nEach tick mark represents one replicate",
-        "\nColour marks whether the ", stat,
+        "\nColor marks whether the ", stat,
         " error clears the threshold"),
       x = "Relative error (%)",
       y = NULL) +
@@ -5116,7 +5117,10 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
     
     ggplot2::labs(
       x = "Population sample size",
-      y = "Relative error (%)") +
+      y = "Relative error (%)",
+      caption = paste0(
+        "Narrow bar: ", label_ci, " confidence interval\n",
+        "Wide bar: ", label_ci, " prediction interval")) +
     
     {
       if (!is.null(error_threshold)) {
@@ -6612,10 +6616,10 @@ md_configure <- function(data, models = NULL, parallel = FALSE) {
 #' 
 #' @examples
 #' if(interactive()) {
-#'   obj <- md_configure(data = buffalo,
-#'                       models = models)
+#'   input <- md_configure(data = buffalo,
+#'                         models = models)
 #' 
-#'   out <- md_optimize(tmp,
+#'   out <- md_optimize(input,
 #'                      error_threshold = 0.05,
 #'                      plot = TRUE)
 #' }
@@ -7087,13 +7091,10 @@ md_plot_replicates <- function(obj,
       y = "Relative error (%)",
       color = sprintf(
         "Within error threshold (\u00B1%g%%)?",
-        error_threshold * 100)) +
-    # caption = sprintf(
-    #   paste0(
-    #     "Wide bars: %s prediction interval  \u2022  ",
-    #     "Narrow bars: %s confidence interval\n",
-    #     "Based on %d resamples"),
-    #   label_ci, label_ci, max_draws)) +
+        error_threshold * 100),
+      caption = paste0(
+        "Narrow bar: ", label_ci, " confidence interval\n",
+        "Wide bar: ", label_ci, " prediction interval")) +
     
     { if (length(unique(out$m)) == 2) {
       ggplot2::scale_x_continuous(
@@ -7209,7 +7210,8 @@ md_plot_replicates <- function(obj,
 #' @details
 #' If `n_resamples` is not `NULL`, the function draws `n_resamples`
 #' random combinations of individuals at each population sample size
-#' and computes a population-level estimate for each. This step
+#' and computes a population-level estimate for each, so the spread
+#' shown reflects which individuals were drawn.
 #' 
 #' Each design is represented by a single stochastic run. Apparent
 #' differences between designs may reflect random variation rather
