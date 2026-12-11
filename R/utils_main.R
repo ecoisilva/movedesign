@@ -3582,7 +3582,82 @@ print.movedesign_report <- function(x, ...) {
 }
 
 
+#' @title Simulation seeds derived from a single integer
+#' 
+#' @description
+#' Returns the `n` seeds a `movedesign` run uses, one per tag, as a
+#' deterministic function of `seed`. Both the app and the workflow
+#' functions draw their tag seeds from this stream, so a script that
+#' sets the initial seed reproduces the entire run.
+#' 
+#' @param seed A single integer: the initial seed, stored as
+#'   `seedInit` in the objects returned by [md_run()] and
+#'   [md_replicate()].
+#' @param n A single positive integer. The number of seeds to
+#'   return, one per tag, whether or not the design is grouped.
+#' @param grouped Logical. Set to `TRUE` for a design with two
+#'   groups. Defaults to `FALSE`.
+#' 
+#' @details
+#' The stream is a function of `seed` alone, so two runs that start
+#' from the same initial seed simulate the same individuals. The
+#' realized seeds are also stored on every output object, as
+#' `seedList`, and passing those to the `.seeds` argument of
+#' [md_run()] reproduces a run without going through the stream.
+#' 
+#' @return An integer vector of length `n`, or `NULL` where `seed`
+#'   is missing or not finite.
+#' 
+#' @examples
+#' md_seeds(2635753, 10)
+#' 
+#' # Two groups, six individuals (three per group):
+#' md_seeds(2635753, 6, grouped = TRUE)
+#' 
+#' @seealso [md_run()], [md_replicate()]
+#' 
+#' @export
+md_seeds <- function(seed, n, grouped = FALSE) {
+  
+  if (!is.numeric(seed) ||
+      length(seed) != 1L ||
+      !is.finite(seed)) {
+    stop("'seed' must be a single finite integer.", call. = FALSE)
+  }
+  
+  if (!is.numeric(n) ||
+      length(n) != 1L ||
+      !is.finite(n) ||
+      n < 1) {
+    stop("'n' must be a single positive integer.", call. = FALSE)
+  }
+  
+  if (!is.logical(grouped) ||
+      length(grouped) != 1L ||
+      is.na(grouped)) {
+    stop("'grouped' must be TRUE or FALSE.", call. = FALSE)
+  }
+  
+  n <- as.integer(n)
+  
+  if (!grouped) return(.md_seed_stream(seed, n))
+  
+  stream <- .md_seed_stream(seed, ceiling(n / 2))
+  if (is.null(stream)) return(NULL)
+  
+  return(utils::head(rep(stream, each = 2L) + c(0L, 1L), n))
+}
+
+
 #' Derive a reproducible seed stream from a single seed
+#' 
+#' @description
+#' Expands one initial seed into `n` tag seeds. A downloaded script
+#' stores the initial seed and calls [md_seeds()] to recover the
+#' rest, so which individuals a given seed simulates is defined by
+#' the range, the sampler and the draw used here. Changing any of
+#' them changes the individuals an existing seed produces.
+#' 
 #' @noRd
 .md_seed_stream <- function(seed, n, max_seed = 1e7) {
   
@@ -3592,8 +3667,12 @@ print.movedesign_report <- function(x, ...) {
   old <- if (has_state) {
     get(".Random.seed", envir = .GlobalEnv)
   } else NULL
+  old_kind <- RNGkind()[3]
   
   on.exit({
+    if (!is.na(old_kind)) {
+      suppressWarnings(RNGkind(sample.kind = old_kind))
+    }
     if (has_state) {
       assign(".Random.seed", old, envir = .GlobalEnv)
     } else if (exists(".Random.seed", envir = .GlobalEnv)) {
@@ -3601,7 +3680,9 @@ print.movedesign_report <- function(x, ...) {
     }
   }, add = TRUE)
   
+  suppressWarnings(RNGkind(sample.kind = "Rejection"))
   set.seed(as.integer(seed))
+  
   return(sample.int(as.integer(max_seed), as.integer(n),
                     replace = FALSE))
 }

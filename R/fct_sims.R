@@ -71,7 +71,7 @@ simulating_data <- function(rv, seed) {
   dur <- rv$dur$value %#% rv$dur$unit
   dti <- rv$dti$value %#% rv$dti$unit
   t_new <- seq(0, round(dur, 0), by = round(dti, 0))[-1]
-
+  
   if (rv$data_type == "simulated") {
     
     fit <- fitA <- rv$modList[[1]]
@@ -91,7 +91,7 @@ simulating_data <- function(rv, seed) {
         sigma = rv$sigma[[1]][2, ],
         mu = rv$mu[[1]])
     }
-
+    
     if ("compare" %in% rv$which_meta) {
       
       if (rv$add_ind_var) {
@@ -108,7 +108,7 @@ simulating_data <- function(rv, seed) {
           tau_v = rv$tau_v[[2]][2, ],
           sigma = rv$sigma[[2]][2, ],
           mu = rv$mu[[2]])
-
+        
         fitB <- prepare_mod(
           tau_p = rv$tau_p[[3]][2, ],
           tau_v = rv$tau_v[[3]][2, ],
@@ -140,7 +140,7 @@ simulating_data <- function(rv, seed) {
     stopifnot(!is.null(simA), !is.null(simB))
     sim <- list(pseudonymize(simA), pseudonymize(simB))
     return(sim)
-
+    
   } else {
     sim <- ctmm::simulate(fit, t = t_new, seed = seed)
     sim <- list(pseudonymize(sim))
@@ -310,10 +310,15 @@ fitting_models <- function(obj,
   
   m_to_add <- if (!is.null(init_m)) init_m else m
   
+  .draw_seed <- function() {
+    rv$seed_i <- (rv$seed_i %||% 0L) + 1L
+    return(md_seeds(rv$seedInit, rv$seed_i)[[rv$seed_i]])
+  }
+  
   if (!has_groups) {
     
     simList <- lapply(seq_len(m_to_add), function(x) {
-      rv$seed0 <- generate_seed(rv$seedList)
+      rv$seed0 <- .draw_seed()
       out <- simulating_data(rv, rv$seed0)[[1]]
       rv$seedList <- c(rv$seedList, rv$seed0)
       return(out)
@@ -331,7 +336,7 @@ fitting_models <- function(obj,
     
     for (j in seq_len(m_pairs)) {
       
-      rv$seed0 <- generate_seed(rv$seedList)
+      rv$seed0 <- .draw_seed()
       tmpList <- simulating_data(rv, rv$seed0)
       
       rv$groups[[2]][["A"]] <- c(
@@ -500,4 +505,3 @@ fitting_models <- function(obj,
   return(invisible(NULL))
   
 }
-
