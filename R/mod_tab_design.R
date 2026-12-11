@@ -2511,14 +2511,25 @@ mod_tab_design_server <- function(id, rv) {
       if (!is.null(input$device_fixsuccess))
         if (req(input$device_fixsuccess) < 100) {
           
+          p_keep <- input$device_fixsuccess / 100
+          min_n <- 3
+          
           simList <- lapply(simList, function(x) {
-            
-            to_keep <- round(nrow(x) * (1 - rv$lost$perc), 0)
-            to_keep_vec <- sort(sample(seq_len(nrow(x)),
-                                       to_keep, replace = FALSE))
+            to_keep <- max(round(
+              nrow(x) * p_keep, 0), min(min_n, nrow(x)))
+            to_keep_vec <- sort(sample(seq_len(nrow(x)), to_keep,
+                                       replace = FALSE))
             x[to_keep_vec, ]
             
           })
+          
+          if (round(min(sapply(simList, nrow)) * p_keep) < min_n) {
+            shinyFeedback::showToast(
+              type = "warning",
+              message = paste(
+                "Fix success rate is too low:",
+                "kept the minimum of", min_n, "locations."))
+          }
           
         } # end of input$device_fixsuccess
       

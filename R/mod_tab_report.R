@@ -1569,7 +1569,7 @@ mod_tab_report_server <- function(id, rv) {
       }
       
       .all_within <- function(x, threshold) {
-        if (!length(x)) return(FALSE)
+        if (!length(x)) return(NA)
         return(all(abs(x) <= threshold))
       }
       
@@ -1645,9 +1645,6 @@ mod_tab_report_server <- function(id, rv) {
       }
       
       list2env(.format_outputs(rv), envir = environment())
-      
-      # Set after .format_outputs() so its contents cannot
-      # overwrite the diagnostic criteria:
       
       min_reps <- 5
       error_threshold <- rv$error_threshold
@@ -1737,6 +1734,8 @@ mod_tab_report_server <- function(id, rv) {
           n_converge = min_reps)
         
         has_diag <- !is.null(diag_target)
+        txt_meta_type <- ifelse(
+          has_diag, "replicates", "resamples")
         
         ## Overall verdict:
         
@@ -1765,28 +1764,43 @@ mod_tab_report_server <- function(id, rv) {
               .data$err, .data$err_lci, .data$err_uci) %>%
             .add_threshold_columns(error_threshold)
           
+          stable_src <- NULL
+          
           is_stable <- if (rv$which_m == "set_m" &&
                            !is.null(rv$meta_tbl_resample)) {
+            stable_src <- "resamples"
             .all_within(
               .errors_at_max(rv$meta_tbl_resample, target),
               error_threshold)
           } else if (rv$which_m == "get_all") {
+            stable_src <- "estimates at the largest sample size"
             .all_within(
               .errors_at_max(rv$meta_tbl, target), error_threshold)
           } else {
-            .all_within(
-              utils::tail(rv$err_prev[[target]], 5), error_threshold)
+            
+            prev <- utils::tail(rv$err_prev[[target]], 5)
+            prev <- prev[is.finite(prev)]
+            
+            if (!length(prev) || all(prev == 1)) {
+              NA
+            } else {
+              stable_src <- "most recent runs"
+              .all_within(prev, error_threshold)
+            }
           }
           
           verdict <- dplyr::case_when(
             identical(meta_dt$status, "Yes") &&
-              is_stable ~ "sufficient",
+              isTRUE(is_stable) ~ "sufficient",
+            identical(meta_dt$status, "Yes") &&
+              is.na(is_stable) ~ "unknown",
             identical(meta_dt$status, "Yes") ~ "imprecise",
             identical(meta_dt$status, "Near") ~ "inaccurate",
             TRUE ~ "inaccurate")
         }
         
-        txt_stable <- if (is_stable && rv$which_m == "get_m") {
+        txt_stable <- if (isTRUE(is_stable) &&
+                          rv$which_m == "get_m") {
           span(
             "If the recommended number of tags is close to",
             "(or equal to) the maximum, consider increasing",
@@ -1796,6 +1810,8 @@ mod_tab_report_server <- function(id, rv) {
         ## The three criteria the verdict is based on:
         
         txt_criteria <- NULL
+        txt_fix <- span("\u2014 deploy more tags.")
+        
         if (has_diag) {
           
           .lbl <- function(ok) {
@@ -1811,46 +1827,137 @@ mod_tab_report_server <- function(id, rv) {
             return(paste0(.err_to_txt(z), "%"))
           }
           
-          reach <- diag_target$reach_lo
           mu <- diag_target$err_mean
           
-          half <- reach - abs(mu)
-          band_lo <- mu - half
-          band_hi <- mu + half
+          .p_outside <- function(d) {
+            
+            if (isTRUE(is.finite(d$err_sd)) && d$err_sd > 0) {
+              return(
+                stats::pnorm(-error_threshold, d$err_mean,
+                             d$err_sd) +
+                  stats::pnorm(error_threshold, d$err_mean,
+                               d$err_sd, lower.tail = FALSE))
+            }
+            
+            if (isTRUE(is.finite(d$n_within)) &&
+                isTRUE(d$n_reps > 0)) {
+              return(1 - d$n_within / d$n_reps)
+            }
+            
+            return(NA_real_)
+          }
           
-          covers_ok <- length(reach) == 1L &&
-            is.finite(reach) &&
-            reach <= error_threshold
+          rate_hi <- 1 - .p_outside(diag_target)
+          
+          sd_hi <- if (isTRUE(is.finite(diag_target$err_sd)) &&
+                       isTRUE(diag_target$n_reps > 2)) {
+            diag_target$err_sd * sqrt(
+              (diag_target$n_reps - 1) /
+                stats::qchisq(0.025,
+                              df = diag_target$n_reps - 1))
+          } else {
+            NA_real_
+          }
+          
+          rate_lo <- if (isTRUE(is.finite(sd_hi))) {
+            1 - .p_outside(
+              list(err_mean = diag_target$err_mean,
+                   err_sd = sd_hi,
+                   n_within = NA_real_,
+                   n_reps = diag_target$n_reps))
+          } else {
+            NA_real_
+          }
+          
+          txt_range <- isTRUE(is.finite(rate_lo)) &&
+            abs(rate_hi - rate_lo) >= 0.01
+          
+          txt_rate <- if (!isTRUE(is.finite(rate_hi))) {
+            span("an unknown share of the time.")
+          } else if (!txt_range) {
+            span(if (rate_hi < 0.10) "only",
+                 wrap_none("~", .num(rate_hi), " of the time."))
+          } else {
+            span(
+              if (rate_hi < 0.10) "only",
+              wrap_none("~", .err_to_txt(rate_lo), "\u2013",
+                        .num(rate_hi), " of the time."))
+          }
           
           mean_ok <- length(mu) == 1L && is.finite(mu) &&
             abs(mu) <= error_threshold
+          mean_said <- verdict %in% c("sufficient",
+                                      "imprecise_borderline")
+          
+          m_now <- suppressWarnings(
+            as.numeric(diag_target$m %||% n_tags_final))
+          
+          m_needed <- local({
+            
+            half <- diag_target$err_width / 2
+            slack <- error_threshold - abs(mu)
+            
+            if (!isTRUE(is.finite(half)) ||
+                !isTRUE(is.finite(m_now)) ||
+                !isTRUE(m_now > 0)) {
+              return(NA_real_)
+            }
+            
+            if (!isTRUE(slack > 0)) return(Inf)
+            if (!isTRUE(half > slack)) return(m_now)
+            
+            return(m_now * (half / slack)^2)
+          })
+          
+          m_ratio <- if (isTRUE(is.finite(m_needed)) &&
+                         isTRUE(m_now > 0)) {
+            m_needed / m_now
+          } else {
+            Inf
+          }
+          
+          txt_schedule <- switch(
+            target,
+            hr = "increase the sampling duration",
+            ctsd = "shorten the sampling interval",
+            "revisit the sampling schedule")
+          
+          txt_fix <- if (m_ratio <= 3) {
+            span("\u2014 deploy more tags.")
+          } else if (m_ratio <= 10) {
+            span("\u2014 deploy more tags to improve it, or",
+                 wrap_none(txt_schedule, "."))
+          } else {
+            span("\u2014", wrap_none(txt_schedule, ":"),
+                 "more tags alone would not be enough.")
+          }
           
           txt_criteria <- span(
             "Across", diag_target$n_reps,
-            "replicates, the mean error was",
-            wrap_none(.num(mu), ","),
-            if (mean_ok) "within the" else "outside the",
-            wrap_none(txt_threshold, ";"),
-            "replicates varied by",
-            wrap_none(.num(diag_target$err_sd), ","),
-            "from", .num(diag_target$err_min), "to",
+            wrap_none(txt_meta_type, ", the mean error was"),
+            if (mean_said) {
+              wrap_none(.num(mu), ",")
+            } else {
+              span(wrap_none(.num(mu), ","),
+                   if (mean_ok) "within the" else "outside the",
+                   wrap_none(txt_threshold, ";"))
+            },
+            "with individual", txt_meta_type, "ranging from",
+            .num(diag_target$err_min), "to",
             wrap_none(.num(diag_target$err_max), "."),
             
-            "Taken together, a single study would land anywhere",
-            "between", .num(band_lo), "and",
-            wrap_none(.num(band_hi), ","),
-            if (covers_ok) {
-              "inside the threshold."
-            } else {
-              "far outside the threshold."
-            },
+            "Taken together, a single study would land within the",
+            "threshold", txt_rate,
             
-            if (isTRUE(diag_target$is_stable)) {
-              paste(diag_target$n_reps,
-                    "replicates are enough to trust that reading.")
+            if (identical(verdict, "imprecise_borderline") ||
+                identical(verdict, "sufficient")) {
+              NULL
+            } else if (isTRUE(diag_target$is_stable)) {
+              paste(diag_target$n_reps, txt_meta_type,
+                    "are enough to settle the mean.")
             } else {
-              paste(diag_target$n_reps, "replicates are not yet",
-                    "enough to trust that reading.")
+              paste(diag_target$n_reps, txt_meta_type,
+                    "are not yet enough to settle the mean.")
             })
         }
         
@@ -1980,6 +2087,43 @@ mod_tab_report_server <- function(id, rv) {
                "is unlikely to meaningfully change the estimate.")
         }
         
+        txt_imprecise_why <- if (has_diag) {
+          span("the spread across", txt_meta_type,
+               "reaches outside the threshold, so the result",
+               "still depends on which individuals were tagged.")
+        } else {
+          span("the", stable_src %||% "runs available",
+               "did not all stay within the threshold, so the",
+               "result still depends on which individuals were",
+               "tagged.")
+        }
+        
+        txt_unknown_why <- if (has_diag) {
+          span("Only", diag_target$n_reps, txt_meta_type,
+               "are available, below the", min_reps,
+               "needed to assess the",
+               span("accuracy", class = "cl-dgr"), "and",
+               span("precision", class = "cl-dgr"), "of mean",
+               wrap_none(txt_target[[target]], "."))
+        } else {
+          
+          acc_ok <- identical(meta_dt$status, "Yes")
+          
+          span("Mean", txt_target[[target]], "was",
+               if (acc_ok) {
+                 span("accurate", class = "cl-sea-d")
+               } else {
+                 span("not accurate", class = "cl-dgr")
+               },
+               wrap_none("(a mean error of ",
+                         .err_to_txt(meta_dt$err), "%, against an ",
+                         txt_threshold, ")."),
+               "With a single run there is no spread across",
+               "replicates at this population sample size, so",
+               span("precision", class = "cl-dgr"),
+               "cannot be assessed.")
+        }
+        
         txt_meta <- switch(
           verdict,
           
@@ -1990,7 +2134,8 @@ mod_tab_report_server <- function(id, rv) {
             "an", span("accurate", class = "cl-sea-d"), "and",
             span("precise", class = "cl-sea-d"),
             "estimate of mean", txt_target[[target]],
-            "may be achieved with", n_tags_final, "tags:",
+            "below this threshold may be achieved with",
+            n_tags_final, "tags:",
             txt_repro,
             txt_criteria,
             txt_no_gain)),
@@ -2001,21 +2146,25 @@ mod_tab_report_server <- function(id, rv) {
             span("accurate", class = "cl-sea-d"),
             "but",
             wrap_none(span("not precise", class = "cl-dgr"), ":"),
-            "the spread across replicates reaches outside the",
-            "threshold, so the result still depends on which",
-            "individuals were tagged.",
+            txt_imprecise_why,
             txt_criteria,
             "Deploy more tags before relying on this estimate.")),
           
           "imprecise_borderline" = tagList(p(
             paste0(txt_opener, "."),
-            "Mean", txt_target[[target]], "is within the",
+            "Mean", txt_target[[target]], "falls within the",
             wrap_none(txt_threshold, end = ","),
-            "and the spread across replicates sits close enough",
-            "to the threshold that these replicates cannot",
-            "settle whether it is met.",
+            "as does its prediction band.",
             txt_criteria,
-            "Run more replicates to resolve it.")),
+            "The uncertainty around that band is",
+            wrap_none(span("high", class = "cl-dgr"), ":"),
+            "the data are consistent with a band up to",
+            wrap_none("\u00b1", .num(diag_target$width_uci / 2),
+                      " wide."),
+            diag_target$n_reps, txt_meta_type,
+            "are enough to settle the mean, and more are needed",
+            "to characterize the variability between",
+            wrap_none(txt_meta_type, "."))),
           
           "inaccurate" = tagList(p(
             paste0(txt_opener, "."),
@@ -2032,14 +2181,7 @@ mod_tab_report_server <- function(id, rv) {
           
           "uncovered" = tagList(p(
             paste0(txt_opener, "."),
-            "Mean", txt_target[[target]], "sits inside the",
-            wrap_none(txt_threshold, end = ","),
-            "but once the spread across replicates is taken into",
-            "account the error reaches",
-            wrap_none(span("outside", class = "cl-dgr"), " it:"),
-            "a single study could land well beyond the threshold.",
-            txt_criteria,
-            "Deploy more tags before relying on this estimate.")),
+            txt_criteria)),
           
           "unstable" = tagList(p(
             paste0(txt_opener, "."),
@@ -2052,13 +2194,13 @@ mod_tab_report_server <- function(id, rv) {
           
           "unknown" = tagList(p(
             paste0(txt_opener, "."),
-            "Only", diag_target$n_reps, "replicates are available,",
-            "below the", min_reps, "needed to assess the",
-            span("accuracy", class = "cl-dgr"), "and",
-            span("precision", class = "cl-dgr"), "of mean",
-            wrap_none(txt_target[[target]], "."),
+            txt_unknown_why,
             txt_criteria,
-            "Run more replicates before drawing a conclusion.")),
+            if (has_diag) {
+              "Run more replicates before drawing a conclusion."
+            } else {
+              "Run replicates before drawing a conclusion."
+            })),
           
           tagList(p(paste0(txt_opener, "."), txt_criteria)))
         
@@ -2094,9 +2236,9 @@ mod_tab_report_server <- function(id, rv) {
           "imprecise_borderline" = p(
             style = css_bold_mono,
             txt_mean,
-            "Precision sits",
-            wrap_none("too close to the threshold", color = pal$dgr),
-            "to call \u2014 run more replicates.",
+            "Precision",
+            wrap_none("cannot be called yet", color = pal$dgr),
+            "\u2014 run more replicates.",
             show_stable),
           
           "inaccurate" = p(
@@ -2114,7 +2256,8 @@ mod_tab_report_server <- function(id, rv) {
             "The mean sits inside the threshold, but the spread",
             "across replicates carries the error",
             wrap_none("outside", color = pal$dgr),
-            "it \u2014 deploy more tags.",
+            "it",
+            txt_fix,
             show_stable),
           
           "unstable" = p(
@@ -2129,9 +2272,17 @@ mod_tab_report_server <- function(id, rv) {
           "unknown" = p(
             style = css_bold_mono,
             txt_mean,
-            "Accuracy and precision",
-            wrap_none("cannot be assessed", color = pal$dgr),
-            "yet \u2014 run more replicates.",
+            if (has_diag) {
+              span("Accuracy and precision",
+                   wrap_none("cannot be assessed",
+                             color = pal$dgr),
+                   "yet \u2014 run more replicates.")
+            } else {
+              span("Precision",
+                   wrap_none("cannot be assessed",
+                             color = pal$dgr),
+                   "without replicates \u2014 run replicates.")
+            },
             show_stable),
           
           p(style = css_bold_mono, txt_mean, show_stable))
@@ -4011,7 +4162,10 @@ mod_tab_report_server <- function(id, rv) {
       
       dat$id <- 1:nrow(dat)
       
-      if (rv$highlight_dur > 0) {
+      is_highlight_dur <- isTRUE(
+        suppressWarnings(as.numeric(rv$highlight_dur) > 0))
+      
+      if (is_highlight_dur) {
         dur_NEW <- as.numeric(rv$highlight_dur)
         is_highlight <- TRUE
       } else {
@@ -4020,7 +4174,7 @@ mod_tab_report_server <- function(id, rv) {
       
       pd <- ggplot2::position_dodge(width = 0.6)
       
-      if (rv$highlight_dur > 0) {
+      if (is_highlight_dur) {
         
         newdat <- dat_filtered %>%
           dplyr::filter(.data$duration == dur_NEW)
@@ -4110,8 +4264,8 @@ mod_tab_report_server <- function(id, rv) {
         ggplot2::labs(x = "Sampling duration (in days)",
                       y = "Estimate error (%)") +
         
-        { if (rv$highlight_dur > 0) p1 } +
-        { if (rv$highlight_dur > 0) p2 } +
+        { if (is_highlight_dur) p1 } +
+        { if (is_highlight_dur) p2 } +
         
         theme_movedesign(font_available = rv$is_font,
                          ft_size = rv$ft_size) +
@@ -4477,8 +4631,7 @@ mod_tab_report_server <- function(id, rv) {
           format = if (!is.null(fmt)) format_map[[fmt]] else NULL))
       }
       
-      has_reps <- !is.null(rv$meta_tbl_replicates)
-      if (has_reps) req(!is.null(rv$report$tbl$replicate))
+      has_reps <- "replicate" %in% names(rv$report$tbl)
       
       base_columns <- c(
         if (has_reps) "replicate",
@@ -5041,12 +5194,12 @@ mod_tab_report_server <- function(id, rv) {
             "output_run <- md_run(input, .seeds = seedList)\n",
             " \n")
           
-          if (rv$random) {
+          if (isTRUE(rv$random)) {
             r_code <- paste0(
               r_code,
               "# Preview outputs from current simulation ",
               "(one replicate):\n",
-              "md_plot_preview(output_run, .seed = seedInit,\n",
+              "md_plot_preview(output_run, .seed = seedList[[1]],\n",
               "                n_resamples = ", rv$n_resamples, ",\n",
               "                error_threshold = ", rv$error_threshold,
               ")\n \n")
@@ -5064,8 +5217,8 @@ mod_tab_report_server <- function(id, rv) {
             
             r_code <- paste0(
               r_code,
-              "# Run more replicates to stabilize outputs\n",
-              "n_replicates <- ", rv$n_replicates, "\n",
+              "# Run more replicates to stabilize outputs:\n",
+              "n_replicates <- ", rv$n_replicates %||% 5, "\n",
               "output_run_rep <- md_replicate(\n",
               "  input,\n",
               "  n_replicates = n_replicates,\n",

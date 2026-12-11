@@ -248,8 +248,9 @@ mod_tab_meta_ui <- function(id) {
             
             p(style = "margin-top: 10px;"),
             div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-6",
-                mod_viz_meta_ui("viz_meta_1")),
-                
+                mod_viz_meta_ui("viz_meta_1"),
+                uiOutput(ns("metaUI_legend_intervals"))),
+            
             div(class = "col-xs-12 col-sm-12 col-md-12 col-lg-6",
                 reactable::reactableOutput(
                   ns("metaTable_m_optimal")),
@@ -265,11 +266,27 @@ mod_tab_meta_ui <- function(id) {
                 #       inputId = ns("meta_nreplicate"),
                 #       label = "Show replicate up to:",
                 #       choices = seq(1, 100, by = 1)))
-                ),
+            ),
             
             footer = uiOutput(ns("metaUI_summary_footer"))
             
-          ) # end of box // metaBox_summary
+          ), # end of box // metaBox_summary
+          
+          # Optimal population sample size: -------------------------------
+          
+          shinydashboardPlus::box(
+            title = span("Minimum population sample size:",
+                         class = "ttl-box"),
+            id = ns("metaBox_optimal"),
+            width = NULL,
+            solidHeader = FALSE,
+            
+            p(style = "margin-top: 10px;"),
+            uiOutput(ns("metaUI_optimal")),
+            
+            footer = uiOutput(ns("metaUI_optimal_footer"))
+            
+          ) # end of box // metaBox_optimal
           
       ) # end of column (right)
       
@@ -281,7 +298,7 @@ mod_tab_meta_ui <- function(id) {
     
   ) # end of tagList
 }
-    
+
 #' tab_meta Server Functions
 #'
 #' @noRd 
@@ -291,7 +308,7 @@ mod_tab_meta_server <- function(id, rv) {
     pal <- load_pal()
     
     # MAIN REACTIVE VALUES ------------------------------------------------
-      
+    
     rv$meta <- reactiveValues(n_resample = 1)
     
     # Run meta-analyses multiple ways:
@@ -375,7 +392,7 @@ mod_tab_meta_server <- function(id, rv) {
         combinations_df$n_combinations, na.rm = TRUE)
       
       if (n_resamples_debounced() > max_combinations) {
-
+        
         warning(paste0(
           "n_resamples = ", n_resamples_debounced(),
           " exceeds the maximum number of unique combinations",
@@ -383,7 +400,7 @@ mod_tab_meta_server <- function(id, rv) {
           " Only ", max(combinations_df$n_combinations),
           " unique combinations will be drawn."
         ), call. = FALSE)
-
+        
         shinyWidgets::updateAutonumericInput(
           session = session,
           inputId = "n_resamples",
@@ -396,13 +413,13 @@ mod_tab_meta_server <- function(id, rv) {
             minimumValue = 1,
             maximumValue = max_combinations,
             wheelStep = 5))
-
+        
         rv$n_resamples <- max_combinations
-
+        
       } else {
-
+        
         rv$n_resamples <- n_resamples_debounced()
-
+        
       }
       
     }) %>% # end of observe,
@@ -421,7 +438,7 @@ mod_tab_meta_server <- function(id, rv) {
     # 
     # }) %>% # end of observe,
     #   bindEvent(rv$simList)
-
+    
     ## Update number of replicates: ---------------------------------------
     
     n_replicates_debounced <- reactive({
@@ -442,6 +459,7 @@ mod_tab_meta_server <- function(id, rv) {
     ## Hide elements at the start: ----------------------------------------
     
     shinyjs::hide(id = "metaBox_outputs")
+    shinyjs::hide(id = "metaBox_optimal")
     
     observe({
       req(rv$active_tab == 'meta', rv$which_m)
@@ -510,7 +528,7 @@ mod_tab_meta_server <- function(id, rv) {
       
       if (rv$is_valid)
         shinyjs::show(id = "metaBox_simulations")
-       else shinyjs::hide(id = "metaBox_simulations")
+      else shinyjs::hide(id = "metaBox_simulations")
       
     }) # end of observe
     
@@ -769,8 +787,8 @@ mod_tab_meta_server <- function(id, rv) {
         txt_subpop <- tagList(span(
           "In the simulated dataset, sub-populations were", 
           wrap_none(span("detected", class = col_subpop), ".")))
-          # "even though simulations were based on",
-          # "a single set of parameters."))
+        # "even though simulations were based on",
+        # "a single set of parameters."))
       }
       
       ui <- tagList(
@@ -787,7 +805,7 @@ mod_tab_meta_server <- function(id, rv) {
       return(ui)
       
     }) # end of renderUI, "metaUI_legend_all"
-
+    
     output$metaUI_legend <- renderUI({
       req(rv$metaList_groups[[3]])
       
@@ -806,6 +824,47 @@ mod_tab_meta_server <- function(id, rv) {
       return(ui)
       
     }) # end of renderUI, "metaUI_legend"
+    
+    output$metaUI_legend_intervals <- renderUI({
+      req(rv$is_meta, rv$error_threshold)
+      req(rv$meta_tbl_replicates)
+      
+      txt_type <- "resamples"
+      if (!is.null(rv$n_replicates)) txt_type <- "replicates"
+      
+      ui <- tagList(
+        p(style = "margin-top: 20px;"),
+        span(class = "notes-block",
+             style = "text-align: justify !important;",
+             
+             fontawesome::fa("circle-exclamation", fill = pal$dgr),
+             span("Note:", class = "cl-dgr"),
+             
+             "Each grey point is one of the", txt_type,
+             wrap_none("drawn at that ",
+                       span("population", class = "cl-jgl"),
+                       " sample size, and the colored point is",
+                       " their mean."),
+             
+             "The", span("narrow bar", class = "cl-sea-d"),
+             "is the 95% confidence interval: how precisely these",
+             wrap_none(txt_type, " pin down that mean."),
+             
+             "The", span("wide bar", class = "cl-sea"),
+             "is the 95% prediction interval: where a single new",
+             "study of that size would be expected to land.",
+             
+             # "The verdict is read off the wide bar, since a design",
+             # "is run once rather than averaged, so a mean inside",
+             # "the threshold with a wide bar reaching outside it is",
+             # wrap_none(span("accurate", class = "cl-sea-d"),
+             #           " but not ",
+             #           span("precise", class = "cl-dgr"), ".")
+        ))
+      
+      return(ui)
+      
+    }) # end of renderUI, "metaUI_legend_intervals"
     
     output$metaUI_legend_dev_failed <- renderUI({
       req(any(rv$dev_failed))
@@ -892,51 +951,399 @@ mod_tab_meta_server <- function(id, rv) {
               class = "btn-warning"),
             br(),
             
-            if (length(rv$simList) <= 10 ||
-                rv$which_m == "get_m") {
-              shiny::actionButton(
-                inputId = ns("run_meta_replicate"),
-                label = span("Replicate"),
-                icon =  icon("wand-sparkles"),
-                width = "100%",
-                class = "btn-sims")
-            } else {
-              shiny::actionButton(
-                inputId = ns("run_meta_resample"),
-                label = span("Resample"),
-                icon =  icon("wand-sparkles"),
-                width = "100%",
-                class = "btn-sims")
-            },
+            shiny::actionButton(
+              inputId = ns("run_meta_replicate"),
+              label = span("Replicate"),
+              icon =  icon("wand-sparkles"),
+              width = "100%",
+              class = "btn-sims"),
             br(),
             
-            if (length(rv$simList) <= 10 ||
-                rv$which_m == "get_m") {
-              shinyWidgets::autonumericInput(
-                inputId = ns("n_replicates"),
-                label = NULL,
-                currencySymbol = " replicate(s)",
-                currencySymbolPlacement = "s",
-                decimalPlaces = 0,
-                minimumValue = 5,
-                maximumValue = 1000,
-                value = 5,
-                wheelStep = 1)
-            } else {
-              shinyWidgets::autonumericInput(
-                inputId = ns("n_resamples"),
-                label = NULL,
-                currencySymbol = " resamples(s)",
-                currencySymbolPlacement = "s",
-                decimalPlaces = 0,
-                minimumValue = 1,
-                maximumValue = 1000,
-                value = 5,
-                wheelStep = 5)
-            })))
+            shinyWidgets::autonumericInput(
+              inputId = ns("n_replicates"),
+              label = NULL,
+              currencySymbol = " replicate(s)",
+              currencySymbolPlacement = "s",
+              decimalPlaces = 0,
+              minimumValue = 5,
+              maximumValue = 1000,
+              value = 5,
+              wheelStep = 1))))
       }
       
     }) # end of renderUI, "metaUI_summary_footer"
+    
+    ## Render contents and footer for optimal m box: ----------------------
+    
+    meta_verdict <- reactive({
+      req(rv$set_analysis, rv$error_threshold)
+      
+      tbl <- rv$meta_tbl_replicates
+      if (is.null(tbl) || !nrow(tbl)) return(NULL)
+      
+      tbl <- tbl[tbl$type == rv$set_analysis &
+                   tbl$group == "All", , drop = FALSE]
+      if (!nrow(tbl)) return(NULL)
+      
+      m_at <- suppressWarnings(max(tbl$m, na.rm = TRUE))
+      if (!is.finite(m_at)) return(NULL)
+      
+      x <- tbl[tbl$m == m_at, , drop = FALSE]$error
+      
+      diag <- .md_diagnostics(
+        x,
+        error_threshold = rv$error_threshold,
+        precision_width = 2 * rv$error_threshold,
+        n_min = 5,
+        m = m_at)
+      
+      return(.md_verdict(diag))
+      
+    }) # end of reactive, meta_verdict()
+    
+    meta_n_rep <- reactive({
+      
+      tbl <- rv$meta_tbl_replicates
+      if (is.null(tbl) || !nrow(tbl)) return(0L)
+      
+      n <- suppressWarnings(
+        max(tbl$replicate[tbl$type == rv$set_analysis],
+            na.rm = TRUE))
+      
+      if (!is.finite(n)) return(0L)
+      return(as.integer(n))
+      
+    }) # end of reactive, meta_n_rep()
+    
+    # With a sufficient number of individuals and replicates:
+    
+    observe({
+      req(rv$active_tab == 'meta')
+      
+      n_rep_min <- 10
+      if (identical(meta_verdict(), "sufficient") &&
+          meta_n_rep() >= n_rep_min) {
+        shinyjs::show(id = "metaBox_optimal")
+      } else {
+        shinyjs::hide(id = "metaBox_optimal")
+      }
+      
+    }) # end of observe
+    
+    cover_target <- 0.95
+    
+    meta_min_m <- reactive({
+      req(rv$set_analysis, rv$error_threshold)
+      
+      tbl <- rv$meta_tbl_resample
+      if (is.null(tbl) || !nrow(tbl)) return(NULL)
+      
+      out <- dplyr::filter(tbl, .data$type == rv$set_analysis)
+      
+      if (rv$grouped) {
+        out <- dplyr::filter(out, .data$group != "All")
+      } else if ("group" %in% names(out) &&
+                 any(out$group == "All")) {
+        out <- dplyr::filter(out, .data$group == "All")
+      }
+      
+      if (!nrow(out)) return(NULL)
+      
+      thr <- rv$error_threshold
+      
+      .coverage <- function(e) {
+        
+        e <- e[is.finite(e)]
+        if (length(e) < 2) return(NA_real_)
+        
+        mu <- mean(e)
+        s <- stats::sd(e)
+        
+        if (!is.finite(s) || s <= 0) {
+          return(as.numeric(abs(mu) <= thr))
+        }
+        
+        return(1 - (stats::pnorm(-thr, mu, s) +
+                      stats::pnorm(thr, mu, s,
+                                   lower.tail = FALSE)))
+      }
+      
+      ms <- sort(unique(out$m))
+      max_m <- max(ms, na.rm = TRUE)
+      
+      ms_use <- ms[ms < max_m]
+      
+      if (!length(ms_use)) {
+        return(list(
+          m_cov = NA_integer_,
+          cov_at = NA_real_,
+          cov_best = NA_real_,
+          max_m = max_m,
+          only_max = TRUE,
+          n_resamples = max(tbl$sample, na.rm = TRUE)))
+      }
+      
+      cov_m <- vapply(ms_use, function(z) {
+        e <- out$error[out$m == z]
+        g <- out$group[out$m == z]
+        suppressWarnings(min(
+          vapply(split(e, g), .coverage, numeric(1))))
+      }, numeric(1))
+      
+      ok <- is.finite(cov_m) & cov_m >= cover_target
+      
+      keep <- vapply(seq_along(ms_use), function(i) {
+        all(ok[i:length(ms_use)])
+      }, logical(1))
+      
+      m_cov <- if (any(keep)) {
+        as.integer(ms_use[which(keep)[1]])
+      } else {
+        NA_integer_
+      }
+      
+      return(list(
+        m_cov = m_cov,
+        cov_at = if (is.na(m_cov)) {
+          NA_real_
+        } else {
+          cov_m[match(m_cov, ms_use)]
+        },
+        cov_best = suppressWarnings(max(cov_m, na.rm = TRUE)),
+        max_m = max_m,
+        only_max = FALSE,
+        n_resamples = max(tbl$sample, na.rm = TRUE)))
+      
+    }) # end of reactive, meta_min_m()
+    
+    output$metaUI_optimal <- renderUI({
+      req(rv$is_meta, rv$which_m)
+      req(identical(meta_verdict(), "sufficient"))
+      
+      min_resamples <- 5
+      out <- meta_min_m()
+      
+      .note <- function(...) {
+        tagList(
+          p(style = "margin-top: 10px;"),
+          span(class = "notes-block",
+               style = "text-align: justify !important;",
+               fontawesome::fa("circle-exclamation",
+                               fill = pal$dgr),
+               span("Note:", class = "cl-dgr"), ...))
+      }
+      
+      if (is.null(out)) {
+        return(.note(
+          "No resamples have been drawn yet, so the minimum",
+          "cannot be read. Click",
+          shiny::icon("wand-sparkles", class = "cl-sea"),
+          span("Resample", class = "cl-sea"), "below to draw at",
+          "least", min_resamples, "resamples. Each resample",
+          "re-estimates the mean from a different subset of the",
+          "individuals already tracked, so no new simulations",
+          "are run."))
+      }
+      
+      txt_thr <- paste0("\u00b1", rv$error_threshold * 100, "%")
+      txt_target <- paste0(cover_target * 100, "%")
+      
+      .pct <- function(z) {
+        if (length(z) != 1L || !is.finite(z)) return("N/A")
+        return(paste0(round(z * 100, 1), "%"))
+      }
+      
+      txt_m <- if (isTRUE(out$only_max)) {
+        span("Resamples were drawn only at the largest",
+             "population sample size, where a single subset",
+             "exists, so the minimum cannot be read. Resample",
+             "at smaller sizes first.")
+        
+      } else if (!is.na(out$m_cov)) {
+        span("From", span(out$m_cov, class = "cl-sea-d"),
+             "individuals onward, a new study lands within",
+             txt_thr, "about", .pct(out$cov_at),
+             "of the time.")
+        
+      } else {
+        span("No population sample size up to",
+             span(out$max_m, class = "cl-dgr"),
+             "reached", wrap_none(txt_target, ":"),
+             "the best was", .pct(out$cov_best),
+             "of the time. Deploy more tags.")
+      }
+      
+      txt_few <- NULL
+      if (out$n_resamples < min_resamples) {
+        txt_few <- .note(
+          "Only", out$n_resamples,
+          ngettext(out$n_resamples, "resample", "resamples"),
+          "were drawn at each population sample size. Draw at",
+          "least", min_resamples, "before relying on the value",
+          "above.")
+      }
+      
+      return(tagList(
+        p(style = "margin-top: 10px;", txt_m),
+        ggiraph::girafeOutput(
+          outputId = ns("metaPlot_optimal"),
+          width = "100%", height = "100%"),
+        txt_few,
+        .note(
+          # "The share is read off the mean and spread of the",
+          # "resamples at each size, and the size reported is the",
+          # "smallest one from which every larger size also",
+          # "cleared", wrap_none(txt_target, ","), "rather than",
+          # "the first to cross it.",
+          "Resamples reuse the",
+          "individuals already tracked, so this share",
+          "is optimistic; replicates are the stricter test.")))
+      
+    }) # end of renderUI, "metaUI_optimal"
+    
+    output$metaUI_optimal_footer <- renderUI({
+      req(rv$is_meta, rv$which_m)
+      req(identical(meta_verdict(), "sufficient"))
+      
+      return(column(
+        width = 12,
+        style = "max-width: 390px; float: right;",
+        
+        splitLayout(
+          cellWidths = c("20%", "1%",
+                         "41.5%", "1%",
+                         "38.5%"),
+          cellArgs = list(style = "align: center;"),
+          
+          shiny::actionButton(
+            inputId = ns("metaHelp_resample"),
+            label = NULL,
+            width = "100%",
+            icon = icon("circle-question"),
+            class = "btn-warning"),
+          br(),
+          
+          shiny::actionButton(
+            inputId = ns("run_meta_resample"),
+            label = span("Resample"),
+            icon =  icon("wand-sparkles"),
+            width = "100%",
+            class = "btn-sims"),
+          br(),
+          
+          shinyWidgets::autonumericInput(
+            inputId = ns("n_resamples"),
+            label = NULL,
+            currencySymbol = " resamples(s)",
+            currencySymbolPlacement = "s",
+            decimalPlaces = 0,
+            minimumValue = 1,
+            maximumValue = 1000,
+            value = 5,
+            wheelStep = 5))))
+      
+    }) # end of renderUI, "metaUI_optimal_footer"
+    
+    ## Error distribution at the minimum population sample size: ----------
+    
+    output$metaPlot_optimal <- ggiraph::renderGirafe({
+      req(rv$is_meta, rv$error_threshold, rv$set_analysis)
+      req(identical(meta_verdict(), "sufficient"))
+      
+      out <- meta_min_m()
+      req(!is.null(out))
+      
+      m_at <- out$m_cov
+      req(!is.na(m_at))
+      
+      tbl <- rv$meta_tbl_resample
+      req(!is.null(tbl), nrow(tbl) > 0)
+      
+      if ("group" %in% names(tbl) && any(tbl$group == "All")) {
+        tbl <- dplyr::filter(tbl, .data$group == "All")
+      }
+      
+      x <- tbl %>%
+        dplyr::filter(.data$type == rv$set_analysis,
+                      .data$m == m_at) %>%
+        dplyr::pull(.data$error)
+      
+      x <- x[is.finite(x)]
+      
+      req(length(unique(x)) > 1)
+      
+      thr <- rv$error_threshold
+      mu <- mean(x, na.rm = TRUE)
+      
+      txt_title <- paste0(
+        "Resampled error at m = ", m_at,
+        " (", length(x), " resamples)")
+      
+      if (length(x) >= 8) {
+        
+        ds <- stats::density(x)
+        ds <- data.frame(x = ds$x, y = ds$y)
+        
+        cri <- suppressWarnings(.extract_cri(x, 0.95))
+        band <- subset(ds, x >= cri$lci & x <= cri$uci)
+        
+        p <- ggplot2::ggplot(
+          ds, ggplot2::aes(x = .data$x, y = .data$y)) +
+          ggplot2::geom_area(
+            data = band,
+            mapping = ggplot2::aes(x = .data$x, y = .data$y),
+            fill = pal$sea, alpha = 0.4) +
+          ggplot2::geom_line(col = pal$sea_d, linetype = "dotted")
+        
+        y_lab <- "Density"
+        
+      } else {
+        
+        ds <- data.frame(x = x, y = 0)
+        
+        p <- ggplot2::ggplot(
+          ds, ggplot2::aes(x = .data$x, y = .data$y)) +
+          ggplot2::geom_segment(
+            mapping = ggplot2::aes(
+              x = min(x), xend = max(x), y = 0, yend = 0),
+            col = pal$sea, linewidth = 2, alpha = 0.4) +
+          ggplot2::geom_point(
+            col = pal$sea_d, size = 3, alpha = 0.7)
+        
+        y_lab <- ""
+      }
+      
+      p <- p +
+        ggplot2::geom_vline(xintercept = 0, linewidth = 0.3) +
+        ggplot2::geom_vline(
+          xintercept = c(-thr, thr),
+          linetype = "dotted", linewidth = 0.7) +
+        ggplot2::geom_vline(
+          xintercept = mu, col = pal$sea_d,
+          linetype = "dashed", linewidth = 0.7) +
+        
+        ggplot2::scale_x_continuous(labels = scales::percent) +
+        ggplot2::labs(title = txt_title,
+                      x = "Relative error (%)",
+                      y = y_lab) +
+        
+        theme_movedesign(font_available = rv$is_font) +
+        ggplot2::theme(legend.position = "none")
+      
+      if (!identical(y_lab, "Density")) {
+        p <- p + ggplot2::theme(
+          axis.text.y = ggplot2::element_blank())
+      }
+      
+      ggiraph::girafe(
+        ggobj = suppressWarnings(p),
+        width_svg = 5.5, height_svg = 2.5,
+        options = list(
+          ggiraph::opts_selection(type = "none"),
+          ggiraph::opts_toolbar(saveaspng = FALSE))) %>%
+        suppressWarnings()
+      
+    }) # end of renderGirafe, "metaPlot_optimal"
     
     # OPERATIONS ----------------------------------------------------------
     ## Run global meta-analyses: ------------------------------------------
@@ -959,7 +1366,7 @@ mod_tab_meta_server <- function(id, rv) {
         )),
         html = TRUE,
         size = "xs")
-        
+      
     }) # end of observe
     
     observe({
@@ -1385,6 +1792,7 @@ mod_tab_meta_server <- function(id, rv) {
       req(length(rv$simList) > 2)
       
       shinyjs::hide(id = "metaBox_summary")
+      shinyjs::hide(id = "metaBox_optimal")
       rv$random <- FALSE
       
       tmp <- get_meta_outputs()
@@ -1493,8 +1901,27 @@ mod_tab_meta_server <- function(id, rv) {
       }
       
       tmp <- get_meta_resampled_outputs()
+      
+      if (is.null(tmp) || !nrow(tmp)) {
+        
+        shinybusy::remove_modal_spinner()
+        shinyFeedback::showToast(
+          type = "error",
+          message = paste("Resampling failed; no new resamples",
+                          "were added."),
+          .options = list(
+            timeOut = 4000,
+            extendedTimeOut = 4500,
+            progressBar = FALSE,
+            closeButton = TRUE,
+            preventDuplicates = TRUE,
+            positionClass = "toast-bottom-right"))
+        
+        return(NULL)
+      }
+      
       if (!is.null(rv$meta_tbl_resample)) {
-        tmp <- dplyr::mutate(tmp, sample = sample + max_n_resamples) 
+        tmp <- dplyr::mutate(tmp, sample = sample + max_n_resamples)
       }
       
       rv$meta_tbl_resample <<- dplyr::bind_rows(
@@ -1553,6 +1980,16 @@ mod_tab_meta_server <- function(id, rv) {
         n_individuals = rv$n_sims,
         dur = rv$dur,
         dti = rv$dti,
+        error = isTRUE((rv$error %||% 0) > 0),
+        error_m = rv$error %||% 0,
+        prob_failure = rv$fail_prob %||% 0,
+        prob_fixsuccess = 1,
+        use_global_parameters = is.list(rv$dur) &&
+          all(c("value", "unit") %in% names(rv$dur)) &&
+          !any(vapply(rv$dur, is.list, logical(1))),
+        group_labels = if (isTRUE(rv$grouped)) {
+          names(rv$groups[[2]])
+        },
         add_ind_var = rv$add_ind_var,
         grouped = rv$grouped,
         groups = groups,
@@ -1570,18 +2007,19 @@ mod_tab_meta_server <- function(id, rv) {
       
       out_replicate <- tryCatch({
         md_replicate(design,
-                     n_replicates = rv$n_replicates, # - 1,
+                     n_replicates = rv$n_replicates,
                      parallel = rv$parallel,
                      error_threshold = rv$error_threshold,
                      .override = TRUE)
       }, error = function(e) { e })
       
       if (inherits(out_replicate, "error")) {
-
+        
         msg_log(
           style = "danger",
           message = paste0(
-            "Replication ", msg_danger("failed"), "."))
+            "Replication ", msg_danger("failed"), "."),
+          detail = conditionMessage(out_replicate))
         # print(out_replicate)
         return_obj <- NULL
         
@@ -1608,10 +2046,14 @@ mod_tab_meta_server <- function(id, rv) {
             n = dplyr::n(),
             error_sd = stats::sd(.data$error, na.rm = TRUE),
             est = mean(.data$error, na.rm = TRUE),
-            lci = est - stats::qt(
-              0.975, df = n - 1) * error_sd / sqrt(n),
-            uci = est + stats::qt(
-              0.975, df = n - 1) * error_sd / sqrt(n),
+            
+            half = if (n > 1) {
+              stats::qt(0.975, df = n - 1) * error_sd / sqrt(n)
+            } else {
+              NA_real_
+            },
+            lci = .data$est - .data$half,
+            uci = .data$est + .data$half,
             .groups = "drop") %>%
           dplyr::ungroup()
         
@@ -2079,7 +2521,7 @@ mod_tab_meta_server <- function(id, rv) {
         max_n_replicates <- max(rv$meta_tbl_replicates$replicate)
         n_replicates <- rv$n_replicates - max_n_replicates
         req(n_replicates > 0)
-
+        
         groups <- NULL
         if (rv$grouped) groups <- rv$groups
         
@@ -2090,6 +2532,16 @@ mod_tab_meta_server <- function(id, rv) {
           n_individuals = rv$n_sims,
           dur = rv$dur,
           dti = rv$dti,
+          error = isTRUE((rv$error %||% 0) > 0),
+          error_m = rv$error %||% 0,
+          prob_failure = rv$fail_prob %||% 0,
+          prob_fixsuccess = 1,
+          use_global_parameters = is.list(rv$dur) &&
+            all(c("value", "unit") %in% names(rv$dur)) &&
+            !any(vapply(rv$dur, is.list, logical(1))),
+          group_labels = if (isTRUE(rv$grouped)) {
+            names(rv$groups[[2]])
+          },
           add_ind_var = rv$add_ind_var,
           grouped = rv$grouped,
           groups = groups,
@@ -2120,12 +2572,13 @@ mod_tab_meta_server <- function(id, rv) {
           style = "warning",
           message = paste0("Replication ",
                            msg_warning("in progress"), "..."))
- 
+        
         out_replicate <- tryCatch({
           md_replicate(design,
                        n_replicates = n_replicates,
                        parallel = rv$parallel,
                        error_threshold = rv$error_threshold,
+                       .seed = rv$seedInit + max_n_replicates,
                        .override = TRUE)
           
         }, error = function(e) { e })
@@ -2135,9 +2588,10 @@ mod_tab_meta_server <- function(id, rv) {
           msg_log(
             style = "danger",
             message = paste0(
-              "Replication ", msg_danger("failed"), "."))
+              "Replication ", msg_danger("failed"), "."),
+            detail = conditionMessage(out_replicate))
           # print(out_replicate)
-          return_obj <- NULL
+          tmp <- NULL
           
         } else {
           
@@ -2173,8 +2627,56 @@ mod_tab_meta_server <- function(id, rv) {
         tmp <- get_meta_replicated_outputs()
       }
       
+      if (is.null(tmp) || !nrow(tmp)) {
+        
+        shinybusy::remove_modal_spinner()
+        shinyFeedback::showToast(
+          type = "error",
+          message = paste("Replication failed; no new replicates",
+                          "were added."),
+          .options = list(
+            timeOut = 4000,
+            extendedTimeOut = 4500,
+            progressBar = FALSE,
+            closeButton = TRUE,
+            preventDuplicates = TRUE,
+            positionClass = "toast-bottom-right"))
+        
+        return(NULL)
+      }
+      
       rv$meta_tbl_replicates <<- dplyr::bind_rows(
         rv$meta_tbl_replicates, dplyr::distinct(tmp))
+      
+      summ <- rv$meta_tbl_replicates %>%
+        dplyr::select("type", "m", "group",
+                      "error", "error_lci", "error_uci") %>%
+        dplyr::distinct() %>%
+        dplyr::group_by(.data$type, .data$group) %>%
+        dplyr::filter(.data$m == max(.data$m)) %>%
+        dplyr::summarize(
+          n = dplyr::n(),
+          error_sd = stats::sd(.data$error, na.rm = TRUE),
+          est = mean(.data$error, na.rm = TRUE),
+          half = if (n > 1) {
+            stats::qt(0.975, df = n - 1) * error_sd / sqrt(n)
+          } else {
+            NA_real_
+          },
+          lci = .data$est - .data$half,
+          uci = .data$est + .data$half,
+          .groups = "drop") %>%
+        dplyr::ungroup()
+      
+      rv$metaErr <- summ %>%
+        dplyr::filter(.data$group == "All") %>%
+        dplyr::select("type", "group", "lci", "est", "uci")
+      
+      if (rv$grouped) {
+        rv$metaErr_groups <- summ %>%
+          dplyr::filter(.data$group != "All") %>%
+          dplyr::select("type", "group", "lci", "est", "uci")
+      }
       
     }) %>% # end of observe,
       bindEvent(input$run_meta_replicate)
@@ -2394,7 +2896,7 @@ mod_tab_meta_server <- function(id, rv) {
         #       ymin = .data$y1, ymax = .data$y2),
         #     fill = "black", alpha = 0.10)
         # } +
-       
+        
         { if (rv$grouped)
           ggplot2::geom_vline(xintercept = truth_A,
                               color = "#77b131",
@@ -2885,7 +3387,7 @@ mod_tab_meta_server <- function(id, rv) {
                       "No" = pal$dgr)
       
       color_title <- "Sub-population detected?"
-        
+      
       out <- rv$meta_tbl_loocv %>% 
         dplyr::mutate(overlaps = dplyr::between(
           .data$error, -rv$error_threshold, rv$error_threshold)) %>% 
@@ -3015,10 +3517,10 @@ mod_tab_meta_server <- function(id, rv) {
         highlight = FALSE,
         compact = FALSE,
         striped = TRUE,
-      
+        
         defaultColDef = reactable::colDef(
           headerClass = "rtable_header", align = "left",
-            minWidth = 50),
+          minWidth = 50),
         columns = list(
           low = reactable::colDef(
             minWidth = 40, name = "Low",
@@ -3183,35 +3685,27 @@ mod_tab_meta_server <- function(id, rv) {
       
       n_digits <- 1
       
-      if (is.null(rv$meta_tbl_replicates)) {
-        if (is.null(rv$meta_tbl_resample)) {
-          dt_meta <- rv$meta_tbl %>%
-            dplyr::mutate(subpop = as.logical(.data$subpop_detected))
-          dt_meta$subpop <- ifelse(dt_meta$subpop, "Yes", "No")
-          subpop_col_def <- reactable::colDef(
-            minWidth = 80, name = "Detected?")
-          
-        } else {
-          req(rv$meta_tbl_resample)
-          dt_meta <- rv$meta_tbl_resample %>%
-            .summarize_error(error_threshold = rv$error_threshold,
-                             conf_level = 0.95)
-        }
-      } else {
-        req(rv$meta_tbl_replicates)
+      has_spread <- !is.null(rv$meta_tbl_replicates)
+      
+      if (has_spread) {
         dt_meta <- rv$meta_tbl_replicates %>%
           .summarize_error(error_threshold = rv$error_threshold,
                            conf_level = 0.95)
+      } else {
+        dt_meta <- rv$meta_tbl %>%
+          dplyr::mutate(subpop = as.logical(.data$subpop_detected))
+        dt_meta$subpop <- ifelse(dt_meta$subpop, "Yes", "No")
+        subpop_col_def <- reactable::colDef(
+          minWidth = 80, name = "Detected?")
       }
       
-      if (!is.null(rv$meta_tbl_resample) ||
-          !is.null(rv$meta_tbl_replicates)) {
+      if (has_spread) {
         
         if (rv$grouped) {
-        req(rv$metaList_groups)
-        meta_group_truth <- rv$metaList_groups[[
-          "intro"]][[rv$set_analysis]]
-        is_subpop <- meta_group_truth$logs$subpop_detected
+          req(rv$metaList_groups)
+          meta_group_truth <- rv$metaList_groups[[
+            "intro"]][[rv$set_analysis]]
+          is_subpop <- meta_group_truth$logs$subpop_detected
         } else {
           if (rv$set_analysis == "hr") {
             variable <- "area"
@@ -3329,6 +3823,79 @@ mod_tab_meta_server <- function(id, rv) {
                      rv$meta_tbl_replicates,
                      rv$set_analysis))
     
+    ## Rendering error by population sample size (resamples): -------------
+    
+    output$metaTable_m_resample <- reactable::renderReactable({
+      req(rv$set_analysis, rv$meta_tbl_resample)
+      
+      n_digits <- 1
+      
+      dt_meta <- rv$meta_tbl_resample %>%
+        .summarize_error(error_threshold = rv$error_threshold,
+                         conf_level = 0.95)
+      
+      if (rv$grouped) {
+        dt_meta <- dplyr::filter(dt_meta, .data$group != "All")
+        .default_page_size <- 6
+      } else {
+        .default_page_size <- 5
+      }
+      
+      dt_meta <- dt_meta %>%
+        dplyr::filter(.data$type == rv$set_analysis) %>%
+        dplyr::select(
+          .data$m,
+          .data$error_lci,
+          .data$error,
+          .data$error_uci,
+          .data$group)
+      
+      .err_col <- function(nm) {
+        return(reactable::colDef(
+          name = nm,
+          style = function(value)
+            format_perc(value, rv$error_threshold),
+          format = reactable::colFormat(
+            separators = TRUE, locale = "en-US",
+            percent = TRUE, digits = n_digits)))
+      }
+      
+      reactable::reactable(
+        data = dt_meta,
+        compact = TRUE,
+        highlight = TRUE,
+        striped = TRUE,
+        
+        defaultPageSize = .default_page_size,
+        paginationType = "jump",
+        showPageSizeOptions = TRUE,
+        pageSizeOptions = c(5, 10, 20),
+        showPageInfo = FALSE,
+        
+        defaultSorted = list(m = "asc", group = "asc"),
+        defaultColDef = reactable::colDef(
+          headerClass = "rtable_header",
+          align = "center",
+          minWidth = 60),
+        
+        columns = list(
+          m = reactable::colDef(name = "m"),
+          error_lci = .err_col("95% LCI"),
+          error = .err_col("Mean"),
+          error_uci = .err_col("95% UCI"),
+          group = reactable::colDef(name = "Group")),
+        
+        columnGroups = list(
+          reactable::colGroup(
+            name = "Error",
+            columns = c("error_lci", "error", "error_uci")))
+        
+      ) # end of reactable
+      
+    }) %>% # end of renderReactable, "metaTable_m_resample"
+      bindEvent(list(rv$meta_tbl_resample,
+                     rv$set_analysis))
+    
     # BLOCKS --------------------------------------------------------------
     ## Outputs: -----------------------------------------------------------
     
@@ -3337,8 +3904,8 @@ mod_tab_meta_server <- function(id, rv) {
           "Home range" %in% rv$which_question)
       
       mod_blocks_server(
-          id = "metaBlock_hr",
-          rv = rv, type = "hr", name = "metaErr")
+        id = "metaBlock_hr",
+        rv = rv, type = "hr", name = "metaErr")
       
     }) # end of observe
     
@@ -3410,20 +3977,20 @@ mod_tab_meta_server <- function(id, rv) {
         shiny::modalDialog(
           title = h4(span("Resampling", class = "cl-sea"),
                      "individuals:"),
-
+          
           fluidRow(
             style = paste("margin-right: 20px;",
                           "margin-left: 20px;"),
             
             p("To evaluate how individual estimates contribute to",
-            "variation in the population-level mean, we repeatedly",
-            "reassign individuals into new groups and re-estimate",
-            "the mean across these resampled sets.",
-            br(),
-            "This approach reveals the spread of estimates and helps",
-            "assess the robustness of the observed mean at lower",
-            "population sample sizes."),
-
+              "variation in the population-level mean, we repeatedly",
+              "reassign individuals into new groups and re-estimate",
+              "the mean across these resampled sets.",
+              br(),
+              "This approach reveals the spread of estimates and helps",
+              "assess the robustness of the observed mean at lower",
+              "population sample sizes."),
+            
             h4(style = "margin-top: 30px;", "For more information:"),
             p(style = "font-family: var(--monosans);",
               "Silva, I., Fleming, C. H., Noonan, M. J.,",
@@ -3431,21 +3998,21 @@ mod_tab_meta_server <- function(id, rv) {
               "many, or just right? Optimizing sample sizes for",
               "population-level inferences in animal tracking",
               "projects (in prep).")
-
+            
           ), # end of fluidRow
-
+          
           footer = modalButton("Dismiss"),
           size = "m")) # end of modal
-
+      
     }) %>% # end of observe,
       bindEvent(input$metaHelp_resample)
     
   }) # end of moduleServer
   
 }
-    
+
 ## To be copied in the UI
 # mod_tab_meta_ui("tab_meta_1")
-    
+
 ## To be copied in the server
 # mod_tab_meta_server("tab_meta_1")
