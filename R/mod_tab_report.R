@@ -4944,17 +4944,26 @@ mod_tab_report_server <- function(id, rv) {
             "library(ctmm)\n")
         }
         
+        n_seeds <- length(unlist(rv$seedList))
+        
+        txt_grouped <- if (isTRUE(rv$grouped)) {
+          ", grouped = TRUE"
+        } else {
+          ""
+        }
+        
+        txt_seeds <- paste0(
+          "# Derive the simulation seeds (one per tag):\n",
+          "seedList <- md_seeds(seedInit, ", n_seeds,
+          txt_grouped, ")\n")
+        
         r_code <- paste0(
           r_code,
           .add_break,
           "# Set initial seed:\n",
           "seedInit <- ", rv$seedInit, "\n",
           .add_break,
-          "# Set simulation seeds:\n",
-          paste0(
-            "seedList <- c(", unlist(rv$seedList)[1], ",\n",
-            paste0("              ", unlist(rv$seedList)[-1],
-                   collapse = ",\n"), ")\n"),
+          txt_seeds,
           .add_break)
         
         if (rv$data_type == "simulated") {

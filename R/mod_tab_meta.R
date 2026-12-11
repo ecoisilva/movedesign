@@ -1,11 +1,10 @@
 #' tab_meta UI Function
-#'
-#' @description A shiny Module.
-#'
+#' 
+#' @description A shiny Module
 #' @param id,input,output,session Internal parameters for {shiny}.
-#'
+#' 
 #' @noRd 
-#'
+#' 
 #' @importFrom shiny NS tagList
 mod_tab_meta_ui <- function(id) {
   ns <- NS(id)
@@ -300,7 +299,7 @@ mod_tab_meta_ui <- function(id) {
 }
 
 #' tab_meta Server Functions
-#'
+#' 
 #' @noRd 
 mod_tab_meta_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {

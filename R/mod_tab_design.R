@@ -1,11 +1,10 @@
 #' tab_design UI Function
-#'
+#' 
 #' @description A shiny Module.
-#'
 #' @param id,input,output,session Internal parameters for {shiny}.
-#'
+#' 
 #' @noRd 
-#'
+#' 
 #' @importFrom shiny NS tagList 
 mod_tab_design_ui <- function(id) {
   ns <- NS(id)
@@ -617,7 +616,7 @@ mod_tab_design_ui <- function(id) {
 }
 
 #' tab_design Server Functions
-#'
+#' 
 #' @noRd
 mod_tab_design_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
@@ -1037,7 +1036,7 @@ mod_tab_design_server <- function(id, rv) {
       } else { shinyjs::hide(id = "devBox_summary") }
       
     }) # %>% # end of observe,
-      # bindEvent(input$devButton_save)
+    # bindEvent(input$devButton_save)
     
     ## Update device settings: --------------------------------------------
     
@@ -2484,6 +2483,11 @@ mod_tab_design_server <- function(id, rv) {
         req(length(rv$tau_p) == 3, rv$groups)
       if (rv$add_ind_var) req(rv$meanfitList)
       
+      if (is.null(rv$seedInit)) rv$seedInit <- generate_seed()
+      
+      rv$seed_i <- 1L
+      rv$seed0 <- md_seeds(rv$seedInit, 1L)[[1]]
+      
       start <- Sys.time()
       simList <- simulating_data(rv, rv$seed0)
       
@@ -3843,7 +3847,7 @@ mod_tab_design_server <- function(id, rv) {
       rv$dev$tbl <- dplyr::distinct(rv$dev$tbl)
       
     }) # %>% # end of observe,
-      # bindEvent(input$devButton_save)
+    # bindEvent(input$devButton_save)
     
     output$devTable <- reactable::renderReactable({
       req(rv$which_question, rv$dev$tbl)
